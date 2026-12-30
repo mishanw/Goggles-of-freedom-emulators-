@@ -1,0 +1,15 @@
+ro.property_service.version=2
+ro.build.version.sdk=28
+ro.build.version.release=9
+ro.product.cpu.abi=arm64-v8a
+ro.product.device=e3t_zv900
+ro.product.name=e3t_zv900
+ro.dji.build.version=10.00.81.84
+ro.build.display.id=emulator-01.12.0000
+ro.build.version.incremental=6165
+dji.glasses_service=1
+dji.audio_service=1
+sys.usb.config=rndis,mass_storage,bulk,acm
+sys.usb.state=rndis,mass_storage,bulk,acm
+sys.boot_completed=1
+ro.serialno=EMULATOR-G2

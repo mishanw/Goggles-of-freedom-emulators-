@@ -1,0 +1,5 @@
+# yes: the adb program of this computer can reach the pretend goggles, and nothing outside this computer can
+adb = no
+
+# yes: time in the goggles runs slowly, so that heavy video programs keep up. Everything then takes several times longer.
+slow = no

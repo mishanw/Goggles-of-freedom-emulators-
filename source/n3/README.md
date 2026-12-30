@@ -1,0 +1,73 @@
+# Goggles N3 emulator, Update @U@
+
+A pretend pair of DJI Goggles N3 on a computer. Try a Tinkerglass mod in it before it goes on real goggles. Nothing here touches real goggles, and there is **none of DJI's software** in it.
+
+Unofficial. Not made, checked or supported by DJI or by the authors of any mod.
+
+![Tinkerglass running in the Goggles N3 emulator](emulator-overview.png)
+
+## Start it
+
+You need Linux (tried on Ubuntu 24.04), about 4 GB of free space and one download of 530 MB.
+
+    sudo apt install qemu-system-arm qemu-system-gui e2fsprogs binutils unzip curl python3
+    sh start.sh
+
+The first time it gets Google's and Ubuntu's files, checks them and makes the disks. Then a window opens with a menu, also without any mods. `sh start.sh --big` makes the window larger.
+
+| Goggles N3 | Mouse | Keys |
+|---|---|---|
+| 5D button | the round pad beside the picture | arrow keys, Enter = OK |
+| Back button | BACK | Esc |
+| Power | hold Power for 2 seconds: off | type `off` in the terminal |
+
+Home screen: OK or right = menu, up = camera settings, down = shortcuts, left = Tinkerglass. The menu and Tinkerglass's pages can be clicked too.
+
+`my-goggles` is one pretend pair of goggles and keeps what you install; delete it for new ones. In the terminal you can type shell commands that run inside, or `key BACK`, `shot picture.png`, `cut` (pulls the battery), `off`.
+
+## Mods
+
+Put zips into the folder `mods`, packed as they are, and run `sh start.sh` again:
+
+1. **Tinkerglass built for Goggles N3, firmware 01.00.1500.** On 30 December 2026 there is no finished release of it (0.4.0 does not know these goggles). Whoever can build it runs `pnpm tg dev build --platform=zv300` in its newest source, which makes the zip in `out/`. The normal `tinkerglass-0.4.0.zip` is for Goggles 3 and is refused here.
+2. **Mods made for Goggles N3** (their zip lists `zv300`). Others are refused with a message.
+
+The mods are there about a minute after "Ready": the top line changes to "Tinkerglass is running", and "tinkerglass" stands at the top of the main menu (Goggles N3 have no "More" menu). Wait for that before you press BACK: **BACK during start-up skips the mods**, as on real goggles.
+
+Tried so far: Tinkerglass's source of 30 December 2026 (225afd6) with its Background mod.
+
+**Mods that bring their own radio program** (analog, HDZero, Walksnail receivers and others) need the radio chip. There is none here. They may open, but they can't receive anything, and none has been tried on this N3 version.
+
+## Your own programs and recordings
+
+Put files into the folder `files`. At the next start they are in `/tmp/inbox` inside the goggles (read-only; copy a program to `/data/local/tmp` and `chmod 755` it). Type commands in the terminal.
+
+## What is confirmed for Goggles N3, and what is not
+
+There were no Goggles N3 here to compare with. "Confirmed" means that Tinkerglass's authors measured it on real ones and wrote it down.
+
+| Part | State |
+|---|---|
+| Android 9, 64-bit ARM, model names, firmware build 10.00.69.07 (01.00.1500) | confirmed by Tinkerglass |
+| Button codes, install under /vendor, start through the saved command | confirmed by Tinkerglass |
+| Start at power-on loads a changed SELinux policy instead of writing to memory | the order of steps is confirmed by Tinkerglass; the policy file itself is a stand-in, so a real policy problem can't show here |
+| No More menu, "tinkerglass" at the top of the main menu | confirmed by Tinkerglass |
+| Menu names and gestures on the home screen | from DJI's manual. Look and order are our own, and several settings inside the pages are carried over from Goggles 3 |
+| 60 Hz | from DJI's data sheet; the exact panel numbers are guessed |
+| How the saved command is read and deleted, files the start depends on, screen library | carried over from our Goggles 3 emulator, not checked for Goggles N3 |
+| Memory, kernel, speed | different: 2 GB here, kernel 6.8, much slower |
+| Radio, video decoder chip, head tracking, USB, sound | missing |
+| Older firmware 01.00.0900, where Tinkerglass installs differently | not imitated |
+| Battery, fan and temperature readings | made up |
+
+**A mod that works here is NOT proven safe on real goggles.** A mod that fails here is a good reason not to install it.
+
+## Tests
+
+`python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, starts twice with the battery pulled in between and holds BACK at power-on. The programs are called g3... because they are shared with our Goggles 3 emulator.
+
+## Licences
+
+- Everything here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
+- Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
+- Facts about Goggles N3 come from [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and DJI's manual. Thank you. None of their code is in here, except that `g3install.py` follows Tinkerglass's installer.

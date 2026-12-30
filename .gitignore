@@ -1,0 +1,18 @@
+# built or downloaded by the emulator
+source/disks/
+source/downloads/
+source/tmp/
+source/out/
+source/my-goggles/
+source/disks.pack
+source/parts.json
+source/mods/*
+!source/mods/put-zips-here.txt
+source/files/*
+!source/files/put-files-here.txt
+__pycache__/
+# never: recordings and logs from real goggles
+*.DAT
+*.MOV
+*.MP4
+*.log

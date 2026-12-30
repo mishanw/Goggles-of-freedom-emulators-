@@ -1,0 +1,20 @@
+service dji_glasses /system/bin/dji_glasses -g -f
+service g3panel /system/bin/g3panel
+service g3shell /system/bin/g3shell
+service g3adbd /system/bin/g3adbd adb
+    oneshot
+service g3files /system/bin/g3adbd files
+    oneshot
+service g3syslog /system/bin/g3syslog /system/etc/g3/telemetry.csv
+service dji_audio /system/bin/sleep 1000000
+service dji_hdvt_gnd /system/bin/sleep 1000000
+service g3play /system/bin/g3play /tmp/inbox/replay/video.g3y
+    oneshot
+on property:dji.glasses_service=0
+    stop dji_glasses
+on property:dji.glasses_service=1
+    start dji_glasses
+on property:dji.audio_service=0
+    stop dji_audio
+on property:dji.audio_service=1
+    start dji_audio

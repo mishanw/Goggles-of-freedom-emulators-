@@ -1,0 +1,1 @@
+Files put here are in /tmp/inbox inside the goggles after the next start.
