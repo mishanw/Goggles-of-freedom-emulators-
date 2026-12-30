@@ -1,0 +1,83 @@
+{
+  "schema": 3,
+  "sdk": "^1.0.0",
+  "id": "black_hole",
+  "name": "Black Hole Recorder",
+  "version": "0.2.0",
+  "summary": "Records battery, fan, temperatures and, from mods that hand them in, antenna strengths, in the background.",
+  "description": "Runs in the background and shows nothing. Reads DJI's own system log and what a radio mod hands in, keeps the latest readings in /tmp/black-hole/latest.csv, and records them to data/black_hole. Can save short looks at the raw antenna signal to the SD card. Off until you turn it on. Does not touch the radio or the picture. Tested on a computer and in an emulator, never on real goggles.",
+  "authors": [
+    {
+      "name": "Black Hole Recorder project"
+    }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "platforms": {
+    "zv902": "1.0.1600"
+  },
+  "default": false,
+  "maturity": "alpha",
+  "capabilities": [
+    "a process of its own at low priority while it records",
+    "reads DJI's system log, and of it only battery, fan and temperature lines",
+    "takes antenna strengths and short raw signal looks from mods that hand them in, through /tmp/black-hole",
+    "writes its latest readings to /tmp/black-hole once a second",
+    "keeps up to 20 recordings of up to 8 MB in its data folder and removes its own oldest ones",
+    "if turned on: writes about 440 MB a minute to BlackHole on the SD card, and leaves 1 GB free"
+  ],
+  "build": {
+    "preload": {
+      "src": [
+        "entry.c"
+      ]
+    },
+    "bins": {
+      "recorder": {
+        "src": [
+          "recorder.c"
+        ]
+      }
+    }
+  },
+  "config": {
+    "record": {
+      "type": "enum",
+      "label": "Record",
+      "default": "Off",
+      "live": true,
+      "options": [
+        "Off",
+        "With everything",
+        "Only what I pick"
+      ],
+      "help": "Off: with nothing. With everything: whenever the goggles are on, whatever runs."
+    },
+    "looks": {
+      "type": "bool",
+      "label": "Raw signal looks",
+      "default": false,
+      "live": true,
+      "help": "Short raw pieces of all four antennas to the SD card, if the running mod hands them in. About 440 MB a minute."
+    },
+    "with_dji": {
+      "type": "bool",
+      "label": "DJI video",
+      "default": true,
+      "live": true,
+      "when": {
+        "record": "Only what I pick"
+      },
+      "help": "While no other video mod that the recorder knows runs."
+    },
+    "with_analog": {
+      "type": "bool",
+      "label": "Analog",
+      "default": true,
+      "live": true,
+      "when": {
+        "record": "Only what I pick"
+      },
+      "help": "While Analog has the radio."
+    }
+  }
+}

@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:">
+<title>Black Hole Analyzer</title>
+<!-- Black Hole Analyzer 0.4. MIT licence. Radio measuring by Claude, telemetry charts, joining and video link by ChatGPT, 2026. -->
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{background:#0a1018;color:#edf3fc;margin:0;font:14px/1.5 'Segoe UI',system-ui,sans-serif;--line:#283545;--mint:#60e3c1;--dim:#9daec4}
+main{max-width:1680px;margin:auto;padding:20px 3vw 60px}
+header,nav,.row,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:21px;letter-spacing:-.5px}h2{font-size:16px;font-weight:600}
+small,.dim,footer{color:var(--dim)}small,label,button{font-size:13px}
+button,select,input[type=number]{font-family:inherit;background:#1a2737;color:inherit;border:1px solid #354557;border-radius:7px;padding:8px 12px}button{cursor:pointer;font-weight:600}
+input[type=number]{width:104px}input{accent-color:var(--mint)}input[type=range]{width:100%}button:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}.primary{color:#071f20;background:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.logo{width:30px;height:30px;border:5px solid var(--mint);border-radius:50%;box-shadow:inset 3px 1px #66aaff;transform:rotate(-30deg)}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}[role=alert]{white-space:pre-wrap;color:#ffbc78;margin:10px 0;overflow-wrap:anywhere}#busy{color:var(--mint);min-height:21px}
+#intro{margin:5vh auto;text-align:center;padding:7vh 18px;border:1px dashed #435973;border-radius:16px;background:#0e1722}
+#intro h2{font-size:clamp(24px,4vw,38px);letter-spacing:-1px}#intro p{margin:10px auto 22px;color:#b7c6d8;max-width:600px}
+#work{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:14px}#work.film{grid-template-columns:minmax(0,1fr) minmax(300px,34%)}
+#side{min-width:0}#work:not(.film) #side{order:-1}#work:not(.film) #side .card{position:static;margin:0}#side .card{position:sticky;top:8px}#movie{width:100%;max-height:56vh;background:#000;border-radius:8px;display:block}
+.part{margin-bottom:28px}.part>h2.head{font-size:18px;margin-bottom:10px}
+.sig{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 12px}
+.film .sig{grid-template-columns:repeat(3,minmax(0,1fr))}.sig>div{background:#101a27;padding:10px 14px;min-width:0}.sig>.top{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px}
+.sig b{display:block;font-size:20px;font-weight:600;overflow-wrap:anywhere;line-height:1.3}.key{width:12px;height:12px;border-radius:3px}.sig small{display:block}
+.card,article,details{background:#101a27;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;min-width:0}details{overflow:auto}
+canvas{width:100%;display:block;touch-action:pan-y;cursor:crosshair}#t-plots canvas{height:190px}
+#radio .legend{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px}#radio .legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#ants{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:10px 0}.ant{text-align:left;padding:8px 12px;display:block;min-width:0}.ant b,.ant span,.ant small{display:block}.ant span{font-size:17px;font-weight:600}.ant.on{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint);background:#1d3040}.ant:not(.now){border-style:dashed}.ant:not(.now) span{color:var(--dim)}.ant.now small:before{content:"● ";color:var(--mint)}#antbox em{font-style:normal;font-weight:700;color:var(--mint)}
+.cmp td:first-child small{display:block}.cmp .best td{background:#14283080}.cmp .old td{color:var(--dim)}.cmp td.dim{text-align:left}.bar{display:inline-block;width:70px;height:8px;background:#1c2836;border-radius:4px;margin-right:8px;vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:#338ced;border-radius:4px}.cmp .old .bar i{background:#5b6b7e}#antcmp{overflow-x:auto}#antnote{margin-top:8px}
+#read{font:14px Consolas,monospace;min-height:21px;color:#cdd9e8}summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:var(--dim);font-size:12px}
+#t-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}#t-summary article{margin:0}#t-summary strong{display:block;font-size:22px;font-weight:550}.amber{color:#ffbc78}
+.tag{font-size:11px;letter-spacing:1.2px;font-weight:700;color:var(--mint);text-transform:uppercase}#t-title{overflow-wrap:anywhere}#tele .tools{margin:14px 0}#t-meta{white-space:pre-wrap;overflow-wrap:anywhere}
+#t-plots .legend{display:flex;flex-wrap:wrap;gap:4px 14px;min-height:24px;font:13px/1.6 Consolas,monospace}#t-plots .legend span:before{content:"● ";color:var(--ink)}
+#t-bar{position:sticky;top:0;background:#0a1018f7;z-index:2;border-bottom:1px solid var(--line);margin-bottom:14px;padding:6px 0}#t-cursor{font:15px Consolas,monospace;color:var(--mint)}
+@media(max-width:900px){#work.film{grid-template-columns:minmax(0,1fr)}#work.film #side{order:-1;position:sticky;top:0;z-index:3;background:#0a1018}#side .card{position:static;margin:0}#movie{max-height:28vh}.film #t-bar{position:static}
+ .sig,.film .sig{grid-template-columns:repeat(2,minmax(0,1fr))}#t-summary{grid-template-columns:1fr 1fr}.card,article,details{padding:10px}#ants{grid-template-columns:repeat(2,minmax(0,1fr))}.cmp,.cmp tbody{display:block}.cmp thead{display:none}.cmp tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding:6px 0}.cmp td{display:block;border:0;text-align:left;white-space:normal;padding:4px 8px}.cmp td:first-child{grid-column:1/-1;font-weight:600}.cmp td[data-l]:before{content:attr(data-l);display:block;color:var(--dim);font-size:12px}.cmp td[colspan]{grid-column:1/-1}.bar{width:50px}button,select,input[type=number]{padding:9px 10px}main{padding:12px 12px 60px}}
+</style>
+<main>
+<header><div class="tools"><div class="logo"></div><h1>Black Hole <span class="dim">/ Analyzer</span></h1></div>
+<nav><button id="demo">Try demo</button><button id="t-watch">Watch one log</button><button id="live">Watch live folder</button><button id="open" class="primary">Open files</button><input type="file" id="pick" multiple hidden></nav></header>
+<div role="alert" id="notice"></div><div role="alert" id="t-notice"></div><div id="busy" aria-live="polite"></div>
+<section id="intro"><h2>Look inside a flight</h2>
+<p>Open radio recordings, goggles logs and video, one kind or all together. Nothing leaves this device.</p>
+<button class="primary" id="open2">Choose files</button>
+<p style="margin-top:20px"><small><b>Radio:</b> .iqp (OpenOFDM and Analog recorders), .cs16 (Open58), .cs8, .cu8, .cf32, .npy, with their .json<br><b>Goggles logs:</b> .csv from the Black Hole Recorder; choose all parts of a long recording together<br><b>Video:</b> .mp4 and what your browser can play. A video has no radio signal in it.</small></p></section>
+<div id="work" hidden><div id="charts">
+<section id="radio" class="part"><div id="report" hidden><h2 class="head">Radio signals</h2>
+<div class="row" style="margin-bottom:10px"><div><h2 id="title"></h2><div class="dim" id="sub"></div></div>
+<div class="tools"><label>Middle <input type="number" id="fc" step="0.001"> MHz</label><label>Rate <input type="number" id="fs" step="0.001"> MS/s</label><select id="type" aria-label="Sample type"></select><button id="apply">Apply</button></div></div>
+<div id="antbox" class="card" hidden><div class="row"><h2>Antennas</h2><div class="tools"><select id="antsig" aria-label="Signal to compare"></select><span class="dim" id="antone"></span></div></div>
+<div id="ants" role="tablist" aria-label="Antennas"></div><div id="antcmp"></div><p class="dim" id="antnote"></p></div>
+<div id="sigs"></div>
+<details id="seenbox" hidden><summary>Seen since you started watching</summary><div id="seen"></div></details>
+<div class="tools" style="margin-bottom:8px"><button id="all">Whole recording</button><button id="in">Zoom in</button><button id="out">Zoom out</button><button id="left" aria-label="Earlier">◀</button><button id="right" aria-label="Later">▶</button><button id="meas">Measure only what is shown</button>
+<label>Join gaps under <input type="number" id="join" value="10" min="0" step="1" style="width:76px"> µs</label><select id="nfft" aria-label="Frequency detail"><option value="256">Coarse frequency</option><option value="1024" selected>Normal frequency</option><option value="4096">Fine frequency</option></select></div>
+<div id="read">Move over a chart to read values. Tap or click to set the marker, drag across to zoom.</div>
+<div class="card"><h2>Strength over time</h2><canvas id="cl" style="height:150px"></canvas>
+<h2 style="margin-top:8px">Frequency over time</h2><canvas id="cw" style="height:300px"></canvas></div>
+<div class="card"><div class="row"><h2>Spectrum of what is shown</h2><div class="legend"><span><i style="background:#e76624"></i>highest</span><span><i style="background:#338ced"></i>average while a signal is on</span><span id="lm" hidden><i style="background:#edf3fc"></i>at the marker</span><span id="lq"><i style="background:#00a888"></i>between pulses</span></div></div><canvas id="cs" style="height:260px"></canvas></div>
+<div class="card"><div class="tools"><h2>Marker</h2><button id="mprev" aria-label="Marker earlier">◀</button><input type="number" id="mark" step="any" aria-label="Marker, milliseconds"> ms<button id="mnext" aria-label="Marker later">▶</button><span class="dim" id="marktext">Tap a chart above to look at one moment.</span></div><input type="range" id="slide" min="0" max="10000" step="1" value="0" aria-label="Marker position"></div>
+<details><summary id="ptitle">Pulses</summary><div id="ptable"></div></details>
+<div class="tools"><button id="png">Save picture</button><button id="fftcsv">Save spectrum</button><button id="csv">Save pulse list</button><button id="tgbb">Save readings (tgbb-0.2)</button></div>
+</div></section>
+<section id="tele" class="part"><div id="t-report" hidden><h2 class="head">Goggles readings</h2>
+<div class="row"><h2 id="t-title"></h2><div class="tag" id="t-state"></div></div>
+<div class="dim" id="t-subtitle"></div><div id="t-summary"></div>
+<details><summary>Session details</summary><div id="t-meta"></div></details>
+<details id="t-quality"><summary>Channel statistics · full recording</summary><div id="t-table"></div></details>
+<details id="t-events"><summary id="t-eventTitle"></summary><div id="t-eventList" class="tools"></div></details>
+<div class="tools"><select aria-label="Channel filter" id="t-filter"></select><button id="t-reset">Full range</button><button id="t-zoom">Zoom in</button><button id="t-save">Export statistics</button><button id="t-pause" hidden>Stop watching</button></div>
+<div id="t-bar"><div class="row"><span id="t-cursor"></span><small>Hover to inspect · drag to zoom · double-click to reset</small></div><input type="range" id="t-scrub" aria-label="Inspection time" min="0" step="1"></div>
+<div id="t-plots"></div>
+<p class="dim">Lines show numeric OK readings. Amber dots indicate stale or unverified values. Red ticks indicate read errors. Vertical guides mark events. Statistics exclude flagged values. Blank intervals are never filled with zero.</p>
+</div></section></div>
+<aside id="side" hidden><div class="card"><div id="film" hidden><video id="movie" controls muted playsinline></video><div class="row"><span class="dim" id="filmname"></span><button id="filmoff">Close video</button></div></div>
+<details id="linkbox"><summary>Line them up</summary>
+<div class="tools" style="margin-top:10px"><label id="lv">Video starts at <input type="number" step="any" id="videoZero" value="0"> s</label><label id="lr">Radio starts at <input type="number" step="any" id="iqZero" value="0"> s</label><label><input type="checkbox" id="linked"> Move together</label></div>
+<p class="dim" id="zero"></p></details><div id="sync" class="amber"></div></div></aside></div>
+<footer>Black Hole Analyzer 0.4 · Works offline, sends nothing · Radio strength is relative (dBFS), not calibrated · Measures signals from the outside: no video decoding, no drone IDs · For diagnostics, never a protection against overheating</footer>
+</main>
+<script>
+'use strict'
+// Black Hole Spectrum, measuring part. Runs in the page and in node (test). Reads recordings only.
+const DB=v=>10*Math.log10(Math.max(v,1e-15))
+const median=a=>{if(!a.length)return NaN;let b=Float64Array.from(a).sort(),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2}
+const quant=(a,q)=>{let b=Float32Array.from(a).sort();return b[Math.min(b.length-1,Math.max(0,Math.round(q*(b.length-1))))]}
+const TW={}
+function fft(re,im){ // in place, power of two
+ const n=re.length;let t=TW[n]
+ if(!t){let c=new Float64Array(n/2),s=new Float64Array(n/2),r=new Uint32Array(n),b=Math.log2(n);for(let i=0;i<n/2;i++){c[i]=Math.cos(2*Math.PI*i/n);s[i]=-Math.sin(2*Math.PI*i/n)}for(let i=0;i<n;i++)r[i]=(r[i>>1]>>1)|((i&1)<<(b-1));t=TW[n]={c,s,r}}
+ const {c,s,r}=t
+ for(let i=0;i<n;i++){const j=r[i];if(j>i){let x=re[i];re[i]=re[j];re[j]=x;x=im[i];im[i]=im[j];im[j]=x}}
+ for(let h=1;h<n;h*=2){const st=n/(2*h);for(let i=0;i<n;i+=2*h)for(let k=0,w=0;k<h;k++,w+=st){const a=i+k,b=a+h,xr=re[b]*c[w]-im[b]*s[w],xi=re[b]*s[w]+im[b]*c[w];re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi}}
+}
+const HANN={};const hann=n=>HANN[n]||(HANN[n]=Float64Array.from({length:n},(_,i)=>.5-.5*Math.cos(2*Math.PI*(i+.5)/n)))
+
+// ---------- files. A source is {fs,fc,n,read(start,count)->{re,im,bad}}; full scale is 1; bad[i]=1 where the recorder lost samples
+const TYPES={cs16:[4,'int16 I, Q'],cs8:[2,'int8 I, Q'],cu8:[2,'uint8 I, Q'],cf32:[8,'float32 I, Q']}
+async function openRaw(blob,type,fs,fc,skip=0,count=null){
+ const B=TYPES[type][0],n=count??Math.floor((blob.size-skip)/B)
+ return {fs,fc,n,type,async read(a,m){
+  a=Math.max(0,Math.floor(a));m=Math.max(0,Math.min(m,n-a));const buf=await blob.slice(skip+a*B,skip+(a+m)*B).arrayBuffer(),re=new Float32Array(m),im=new Float32Array(m)
+  const d=type=='cs16'?new Int16Array(buf):type=='cs8'?new Int8Array(buf):type=='cu8'?new Uint8Array(buf):new Float32Array(buf),k=type=='cs16'?1/32768:type=='cf32'?1:1/128,o=type=='cu8'?-127.5:0
+  for(let i=0;i<m;i++){re[i]=(d[2*i]+o)*k;im[i]=(d[2*i+1]+o)*k}
+  return {re,im}}}
+}
+async function openNpy(blob,fs,fc){
+ const h=new DataView(await blob.slice(0,12).arrayBuffer()),v=h.getUint8(6),len=v==1?h.getUint16(8,true):h.getUint32(8,true),at=v==1?10:12
+ const t=await blob.slice(at,at+len).text(),descr=/'descr':\s*'([^']+)'/.exec(t)?.[1],shape=/\(([^)]*)\)/.exec(t)[1].split(',').filter(s=>s.trim()).map(Number)
+ if(descr!=='<c8'||/'fortran_order':\s*True/.test(t))throw Error('This .npy is not complex64 in normal order.')
+ const n=shape.at(-1),k=shape.slice(0,-1).reduce((a,b)=>a*b,1),ants=[];if(k>16)throw Error('This .npy holds '+k+' rows; at most 16 antennas can be read.')
+ for(let i=0;i<k;i++){const s=await openRaw(blob,'cf32',fs,fc,at+len+i*n*8,n);s.type='npy, complex64';ants.push(s)}
+ if(!k)throw Error('This .npy is empty.');if(k>1)ants[0].ants=ants;return ants[0]
+}
+const IQP={12:[30.72e6,2],8:[27e6,2],1:[15.36e6,1],4:[15.36e6,8]} // 4: four antennas at once, [I0 Q0 I1 Q1 I2 Q2 I3 Q3] a sample
+async function openIqp(blobs,fc,progress=()=>{}){ // OpenOFDM's recorder (one antenna), the Analog mod's recordings, four antennas at once; parts in order
+ let F=[],n=0,fmt=null,miss=0,last=-1
+ for(const [p,b] of blobs.entries()){
+  const C=32<<20;let base=0,dv=new DataView(await b.slice(0,C).arrayBuffer()),o=0
+  while(o+16<=b.size){
+   if(o+16>base+dv.byteLength||o<base){base=o;dv=new DataView(await b.slice(o,o+C).arrayBuffer());progress(o/b.size)}
+   const q=o-base;if(dv.getUint32(q,true)!==0x31505149)throw Error('Broken frame at byte '+o+' of part '+(p+1)+'.')
+   const f=dv.getUint8(q+6)&15,sh=dv.getUint8(q+7),m=dv.getUint16(q+8,true),lost=dv.getUint32(q+12,true),seq=dv.getUint16(q+4,true)
+   if(!IQP[f])throw Error('This .iqp uses format '+f+', which this page cannot read yet (it reads 8+8 bit, four-antenna and phase recordings).')
+   if(fmt!==null&&f!==fmt)throw Error('The recording changes format on the way.');fmt=f
+   if(o+16+m*IQP[f][1]>b.size)break // cut off
+   if(last>=0&&seq!==((last+1)&65535))miss++;last=seq;n+=lost;F.push([p,o+16,n,m,sh]);n+=m;o+=16+m*IQP[f][1]
+  }}
+ if(!F.length)throw Error('No whole frame in this .iqp.')
+ const [fs,B]=IQP[fmt]
+ const one=ant=>({fs,fc,n,type:fmt==1?'iqp, phase only':'iqp, 8+8 bit',phase:fmt==1,frames:F.length,miss,read:(a,m)=>read(a,m,ant*2,fmt==4)}),ants=(fmt==4?[0,1,2,3]:[0]).map(one)
+ if(fmt==4)ants[0].ants=ants;return ants[0]
+ async function read(a,m,at,four){
+  a=Math.max(0,Math.floor(a));m=Math.max(0,Math.min(m,n-a));const re=new Float32Array(m),im=new Float32Array(m),bad=new Uint8Array(m).fill(1)
+  let lo=0,hi=F.length-1;while(lo<hi){const c=(lo+hi+1)>>1;F[c][2]<=a?lo=c:hi=c-1}
+  let e=lo;while(e+1<F.length&&F[e+1][2]<a+m&&F[e+1][0]===F[lo][0])e++
+  for(let k=lo;k<F.length&&F[k][2]<a+m;){ // one read per part
+   e=k;while(e+1<F.length&&F[e+1][2]<a+m&&F[e+1][0]===F[k][0])e++
+   const o0=F[k][1],u=new Uint8Array(await blobs[F[k][0]].slice(o0,F[e][1]+F[e][3]*B).arrayBuffer())
+   for(;k<=e;k++){const [,o,s,c,sh]=F[k],i0=Math.max(a,s),i1=Math.min(a+m,s+c),mul=four?1/128:(1<<sh)/2048,add=!four&&sh?.5:0
+    for(let i=i0;i<i1;i++){const q=o-o0+(i-s)*B+at,j=i-a;bad[j]=0
+     if(B==1){const w=(u[q]+.5)*Math.PI/128;re[j]=Math.cos(w)*.5;im[j]=Math.sin(w)*.5}
+     else{re[j]=((u[q]<<24>>24)+add)*mul;im[j]=((u[q+1]<<24>>24)+add)*mul}}}
+  }
+  return {re,im,bad}}
+}
+function sidecar(j){ // the .json next to a recording, whichever program wrote it
+ const fs=+(j.sample_rate??j.rate_hz??j.sample_rate_hz??0),fc=+(j.centre_hz??j.center_frequency_hz??j.center_hz??(j.freq_mhz?j.freq_mhz*1e6:0))
+ const names=Array.isArray(j.antennas)?j.antennas.map(String):null
+ return {fs,fc,names,note:j.freq_mhz&&j.nco_500k===false?'This recording may sit up to 0.5 MHz off, see center_note in its .json.':''}
+}
+
+// ---------- strength over time
+async function envelope(src,progress=()=>{}){
+ const b=Math.max(8,Math.round(src.fs*.5e-6),Math.ceil(src.n/12e6)),N=Math.floor(src.n/b),env=new Float32Array(N);let sr=0,si=0,sn=0,clip=0,peak=0
+ const C=b*Math.max(1,Math.floor((1<<21)/b))
+ for(let i=0;i<N*b;i+=C){
+  const {re,im,bad}=await src.read(i,Math.min(C,N*b-i));let mr=0,mi=0;for(let k=0;k<re.length;k++){mr+=re[k];mi+=im[k]}sr+=mr;si+=mi;sn+=re.length;mr/=re.length;mi/=re.length
+  if(src.phase)mr=mi=0
+  for(let k=0;k<re.length;k+=b){let p=0,x=0;for(let j=k;j<k+b;j++){const r=re[j]-mr,q=im[j]-mi;p+=r*r+q*q;if(bad&&bad[j])x++;const a=Math.max(Math.abs(re[j]),Math.abs(im[j]));if(a>=.98)clip++;if(a>peak)peak=a}env[(i+k)/b]=x?NaN:p/b}
+  progress(i/(N*b))
+ }
+ return {env,b,dt:b/src.fs,clip:src.type=='cs16'||/8/.test(src.type)?clip/sn:0,peak,dc:DB((sr/sn)**2+(si/sn)**2)}
+}
+// Pulses: strength stays above the noise by 6 dB. join and least in seconds
+function pulses(E,{join=1e-5,least=2e-6,from=0,to=E.env.length}={}){
+ const w=Math.max(1,Math.round(2e-6/E.dt)),n=to-from,s=new Float32Array(n);let a=0,c=0
+ for(let i=0;i<n+w;i++){if(i<n){const v=E.env[from+i];if(v===v){a+=v;c++}}if(i>=w){const v=E.env[from+i-w];if(v===v){a-=v;c--}}const k=i-(w>>1);if(k>=0&&k<n&&i>=(w>>1))s[k]=c?Math.max(0,a/c):NaN}
+ const st=Math.max(1,Math.floor(n/4e5)),smp=[];for(let i=0;i<n;i+=st)if(s[i]===s[i])smp.push(s[i])
+ if(smp.length<8)return {steady:true,list:[],floor:NaN,top:NaN,thr:Infinity}
+ const lo=Math.max(quant(smp,.01),1e-13),top=quant(smp,.995),geo=Math.sqrt(lo*top),off=smp.filter(v=>v<geo),floor=Math.max(median(off.length?off:smp),1e-13)
+ if(!(top>6*floor))return {steady:true,list:[],floor:null,top:median(smp),thr:Infinity}
+ const thr=Math.max(floor*4,top*3e-4),L=[];let on=-1,end=0,J=join/E.dt
+ for(let i=0;i<=n;i++){const h=i<n&&s[i]>thr;if(h){if(on<0)on=i;else if(i-end>J&&end>on){L.push([on,end]);on=i}end=i+1}else if(on>=0&&(i===n||i-end>J)){L.push([on,end]);on=-1}}
+ const list=[]
+ for(const [x,y] of L){
+  if((y-x)*E.dt<least)continue
+  const lv=median(s.subarray(x,y).filter(v=>v===v)),half=Math.max(lv/2,thr/2),e=E.env;let p=Math.max(0,x-w),q=Math.min(n,y+w)
+  while(p<q&&!(e[from+p]>half))p++;while(q>p&&!(e[from+q-1]>half))q--      // width at half power, the usual rule
+  if((q-p)*E.dt<least)continue
+  let gap=false;for(let i=Math.max(0,p-1);i<Math.min(n,q+1);i++)if(!(e[from+i]===e[from+i])){gap=true;break}
+  list.push({t0:(from+p)*E.dt,t1:(from+q)*E.dt,pw:(q-p)*E.dt,level:lv,cut:p<=w||q>=n-w||gap})
+ }
+ return {steady:!list.length,list,floor,top,thr}
+}
+// Pulses of the same length and strength belong together; what repeats gives PRI and PRF
+function trains(list){
+ const G=[]
+ for(const p of list){if(p.cut)continue;let g=G.find(g=>Math.abs(p.pw-g.pw)<Math.max(.12*g.pw,2e-6)&&Math.abs(DB(p.level)-DB(g.level))<5);if(!g)G.push(g={pw:p.pw,level:p.level,p:[]});g.p.push(p);g.pw=median(g.p.map(x=>x.pw));g.level=median(g.p.map(x=>x.level))}
+ for(const g of G){
+  // pulses cut by the file's edge still show where they start or end; only starts of whole ones are used here
+  const d=g.p.slice(1).map((p,i)=>p.t0-g.p[i].t0);g.n=g.p.length;if(!d.length){g.type='seen once';continue}
+  const m=median(d),near=d.map(v=>v/Math.max(1,Math.round(v/m)));g.pri=median(near);g.spread=median(near.map(v=>Math.abs(v-g.pri)))/g.pri;g.missed=d.reduce((s,v)=>s+Math.max(1,Math.round(v/m))-1,0)
+  if(d.length<2){g.type='two pulses only';continue}
+  const worst=Math.max(...near.map(v=>Math.abs(v-g.pri)))/g.pri
+  if(worst<.01)g.type='steady'
+  else{g.type=g.spread<.01?'steady with exceptions':'varies'
+   for(let k=2;k<=8&&d.length>=3*k;k++)if(d.every((v,i)=>i<k||Math.abs(v-d[i-k])<.01*v)){g.type='staggered, pattern of '+k;g.pri=d.slice(0,k).reduce((a,b)=>a+b)/k;break}}
+ }
+ for(const g of G){g.time=g.p.reduce((s,p)=>s+p.pw,0)}
+ return G.sort((a,b)=>b.time-a.time)
+}
+
+// ---------- spectrum: power per bin, fc in the middle; density is per bin with full-scale 1
+async function spectrum(src,spans,nfft=1024,most=400){
+ const w=hann(nfft),W=w.reduce((s,v)=>s+v*v,0)*nfft,out=new Float64Array(nfft),total=spans.reduce((s,[a,b])=>s+Math.max(0,b-a),0),step=Math.max(nfft/2,total/most);let c=0
+ for(const [a,b] of spans)for(let i=a;i+nfft<=b||(i===a&&b-a>32);i+=step){
+  const x=await src.read(i,Math.min(nfft,b-i)),re=new Float64Array(nfft),im=new Float64Array(nfft);if(x.bad&&x.bad.includes(1))continue
+  for(let k=0;k<x.re.length;k++){re[k]=x.re[k]*w[k];im[k]=x.im[k]*w[k]}
+  fft(re,im);for(let k=0;k<nfft;k++)out[(k+nfft/2)%nfft]+=(re[k]*re[k]+im[k]*im[k])/W
+  c++;if(c>=most*1.5)break}
+ if(c)for(let k=0;k<nfft;k++)out[k]/=c;return c?out:null
+}
+function band(on,off,fs){ // where the signal's spectrum stands: edges 10 dB under its body
+ const n=on.length,d=new Float64Array(n),s=new Float64Array(n),base=off?null:quant(on,.05)
+ for(let i=0;i<n;i++)d[i]=Math.max(0,on[i]-(off?off[i]:base*1.5))
+ const z=n/2;for(let k=-2;k<=2;k++)d[z+k]=Math.min(d[z+k],Math.max(d[z-4],d[z+4]))        // the receiver's own offset sits in the middle
+ for(let i=0;i<n;i++){let a=0,c=0;for(let k=-2;k<=2;k++)if(i+k>=0&&i+k<n){a+=d[i+k];c++}s[i]=a/c}
+ const o=[...s].sort((a,b)=>b-a),sum=o.reduce((a,b)=>a+b,0);if(!(sum>0))return null;let acc=0,body=o[0];for(const v of o){acc+=v;if(acc>=sum/2){body=v;break}}
+ const thr=body/10,gap=Math.max(3,Math.round(n*.03));let best=[0,0,0],a=-1,e=0,p=0
+ for(let i=0;i<=n+gap;i++){if(i<n&&s[i]>thr){if(a<0){a=i;p=0}e=i;p+=s[i]}else if(a>=0&&i-e>gap){if(p>best[2])best=[a,e,p];a=-1}}
+ // one narrow peak: use the raw bins, the 5-bin average only widens it
+ let [x,y]=best;if(y-x<8){let m=x;for(let i=x;i<=y;i++)if(d[i]>d[m])m=i;x=y=m;while(x>0&&d[x-1]>d[m]/10)x--;while(y<n-1&&d[y+1]>d[m]/10)y++}
+ let q0=0,q1=n-1;const tt=s.reduce((a,b)=>a+b,0);for(let i=0,c=0;i<n;i++){c+=s[i];if(c<tt*.005)q0=i+1;if(c<tt*.995)q1=i+1}q1=Math.min(q1,n-1)
+ return {edge:x<=2||y>=n-3,lo99:(q0-.5-z)*fs/n,hi99:(q1+.5-z)*fs/n,lo:(x-.5-z)*fs/n,hi:(y+.5-z)*fs/n,centre:((x+y)/2-z)*fs/n,width:(y-x+1)*fs/n,share:best[2]/s.reduce((a,b)=>a+b,0),full:x<=2&&y>=n-3}
+}
+
+// ---------- modulation inside a pulse. Best guess, always with how sure and why
+async function modulation(src,spans,noise,bw,centre,progress=()=>{}){
+ const fs=src.fs,LS=65536,segs=[];spans=spans.filter(([a,b])=>b-a>=64)
+ const long=spans.length?Math.max(...spans.map(s=>s[1]-s[0])):0;if(!long)return {name:'not known',sure:'low',why:'too little signal'}
+ const len=Math.min(LS,long),pool=[];for(const [a,b] of spans)for(let i=a;i+Math.min(len,(b-a))<=b&&b-a>=len/2;i+=len)pool.push([i,Math.min(len,b-i)])
+ const st=Math.max(1,pool.length/28);for(let i=0;i<pool.length;i+=st)segs.push(pool[Math.floor(i)])
+ const NF=2*(1<<Math.ceil(Math.log2(len))),ac=new Float64Array(NF),kurt=[],data=[],chirps=[],bump=2*Math.PI*centre/fs
+ for(const [at,m] of segs){
+  const x=await src.read(at,m);if(x.bad&&x.bad.includes(1))continue
+  const re=new Float64Array(NF),im=new Float64Array(NF);for(let i=0;i<m;i++){const c=Math.cos(bump*i),s=Math.sin(bump*i);re[i]=x.re[i]*c+x.im[i]*s;im[i]=x.im[i]*c-x.re[i]*s}   // signal to 0 Hz
+  const xr=re.slice(0,m),xi=im.slice(0,m);data.push([xr,xi])
+  // evenness of strength, in slices so that slow fading does not count; low-passed to the signal's width against noise
+  const box=Math.max(1,Math.floor(fs/(2.5*Math.max(bw,1))));let y=[xr,xi];if(box>1)y=[boxed(xr,box),boxed(xi,box)]
+  const nn=noise/box,sl=Math.max(256,Math.ceil(m/16));for(let i=0;i+sl<=m||i===0;i+=sl){let a=0,b=0,c=0;for(let k=i+box;k<Math.min(m,i+sl)-box;k++){const p=y[0][k]**2+y[1][k]**2;a+=p;b+=p*p;c++}a/=c;b/=c;const s=a-nn;if(c>30&&s>0)kurt.push((b-4*s*nn-2*nn*nn)/(s*s))}
+  chirps.push([y,m,box])
+  fft(re,im);for(let i=0;i<NF;i++){const p=re[i]*re[i]+im[i]*im[i];ac[i]+=p}
+  progress(data.length/segs.length)
+ }
+ if(!data.length)return {name:'not known',sure:'low',why:'too little signal'}
+ const k=median(kurt),res={even:k}
+ // --- even strength: carrier, chirp, FM
+ if(k<1.2){
+  const fit=chirps.map(([y,m,box])=>line(y,m,box,fs)).filter(Boolean),lin=fit.filter(f=>f.r2>.97)
+  const resol=fs/Math.min(len,1024);if(bw<=4.5*resol)return {...res,name:'plain carrier (CW)',sure:'medium',why:'one narrow line of even strength; slow modulation inside it would not show'}
+  if(lin.length>fit.length*.7&&lin.length&&long<=LS*1.01){const sw=median(lin.map(f=>f.span)),up=lin.filter(f=>f.slope>0).length/lin.length
+   if(Math.abs(sw)>.4*bw)return {...res,name:'chirp, '+(up>.8?'upward':up<.2?'downward':'up and down'),sure:lin.length>2?'high':'medium',sweep:Math.abs(sw),why:'the frequency moves in a straight line across '+(Math.abs(sw)/1e6).toFixed(2)+' MHz in each pulse'}}
+  const tv=lines(chirps,fs);if(tv)return {...res,...tv}
+  return {...res,name:'FM type (FM, FSK or similar)',sure:'medium',why:'even strength while the frequency moves'}
+ }
+ // --- OFDM: the end of every symbol is repeated at its start
+ const im0=new Float64Array(NF);fft(ac,im0);const r0=ac[0],mag=new Float64Array(NF/2),L1=Math.floor(len/2);for(let i=0;i<=L1;i++)mag[i]=Math.hypot(ac[i],im0[i])/r0*len/(len-i)
+ // under the noise only the signal's part can match itself
+ let tot=0,cnt=0;for(const [a,b] of data){for(let i=0;i<a.length;i+=7){tot+=a[i]*a[i]+b[i]*b[i];cnt++}}const part=Math.max(.05,1-noise/(tot/cnt))
+ const L0=Math.max(40,Math.ceil(40*fs/Math.max(bw,1))),cand=[]
+ for(let i=L0;i<L1-2;i++)if(mag[i]>mag[i-1]&&mag[i]>=mag[i+1]&&mag[i]>.012){const a=Math.max(L0,Math.floor(i*.9)),b=Math.min(L1,Math.ceil(i*1.1)+8);let s=0,c=0;for(let q=a;q<b;q++)if(Math.abs(q-i)>Math.max(4,3*fs/bw)){s+=mag[q]*mag[q];c++}const z=c>8?mag[i]/Math.sqrt(s/c):0;if(z>5)cand.push({L:i,z,m:mag[i]})}
+ cand.sort((a,b)=>b.m-a.m);let best=null
+ for(const c of cand.slice(0,6)){const s=symbol(data,c.L,fs,bw);if(s&&(!best||s.z*c.z>best.z*best.c.z))best={...s,c}}
+ if(best){
+  const L=best.c.L,e=[mag[L-1],mag[L],mag[L+1]],dx=(e[0]-e[2])/(2*(e[0]-2*e[1]+e[2]))||0,Tu=(L+Math.max(-.5,Math.min(.5,dx)))/fs
+  return {...res,name:'OFDM',sure:long<6*best.Ts?'low':best.z>8&&best.c.z>8?'high':'medium',tu:Tu,ts:best.Ts/fs,spacing:1/Tu,carriers:Math.round(bw*Tu),why:'every '+(best.Ts/fs*1e6).toFixed(1)+' µs the signal repeats a piece from '+(Tu*1e6).toFixed(1)+' µs earlier'}
+ }
+ if(k>1.65)return {...res,name:'noise-like digital',sure:'low',why:'uneven like OFDM or a wide digital signal, but no repeating symbol was found',peaks:cand.slice(0,3)}
+ return {...res,name:'digital, one carrier (PSK or QAM type)',sure:'low',why:'strength changes a little, less than OFDM does'}
+}
+function boxed(x,b){const y=new Float64Array(x.length);let s=0;for(let i=0;i<x.length;i++){s+=x[i];if(i>=b)s-=x[i-b];y[i]=s/b}return y}
+function line(y,m,box,fs){ // straight-line fit of the frequency over the piece, skipping its edges
+ const P=48,a=Math.floor(m*.04)+box,b=m-Math.floor(m*.04),h=Math.floor((b-a)/P);if(h<4)return null
+ const f=[];for(let p=0;p<P;p++){let r=0,q=0;for(let i=a+p*h;i<a+(p+1)*h;i++){r+=y[0][i]*y[0][i-1]+y[1][i]*y[1][i-1];q+=y[1][i]*y[0][i-1]-y[0][i]*y[1][i-1]}f.push(Math.atan2(q,r)*fs/2/Math.PI)}
+ const mx=(P-1)/2,my=f.reduce((s,v)=>s+v,0)/P;let sxy=0,sxx=0,syy=0;f.forEach((v,i)=>{sxy+=(i-mx)*(v-my);sxx+=(i-mx)**2;syy+=(v-my)**2})
+ const sl=sxy/sxx;return {slope:sl,span:sl*m/h,r2:syy?sxy*sxy/sxx/syy:0}
+}
+function lines(segs,fs){ // analog video: the picture's lines repeat, NTSC every 63.556 us, PAL every 64
+ const D=Math.max(1,Math.round(fs/4e6)),R=fs/D,T=[63.5556e-6,64e-6],K=8,sum=[0,0,0];let c=0
+ for(const [y,m,box] of segs){const N=Math.floor((m-box-1)/D);if(N/R<12*64e-6)continue
+  const f=new Float64Array(N);let mean=0;for(let i=0;i<N;i++){let r=0,q=0;for(let j=0;j<D;j++){const a=box+1+i*D+j;r+=y[0][a]*y[0][a-1]+y[1][a]*y[1][a-1];q+=y[1][a]*y[0][a-1]-y[0][a]*y[1][a-1]}f[i]=Math.atan2(q,r);mean+=f[i]}mean/=N;let v=0;for(let i=0;i<N;i++){f[i]-=mean;v+=f[i]*f[i]}v/=N
+  const at=l=>{const n=Math.floor(l),w=l-n;let s=0;for(let i=0;i+n+1<N;i++)s+=f[i]*(f[i+n]*(1-w)+f[i+n+1]*w);return s/(N-n-1)/v}
+  T.forEach((t,j)=>{for(let k=1;k<=K;k++)sum[j]+=at(k*t*R)/K});for(let k=1;k<=K;k++)sum[2]+=at((k-.4)*T[0]*R)/K;c++}
+ if(!c)return null;const [n,p,o]=sum.map(v=>v/c),m=Math.max(n,p);if(m<.2||m-o<.12)return null
+ const d=Math.abs(n-p);return {analog:true,name:'Analog'+(d<.02?'':n>p?' (NTSC)':' (PAL)'),sure:m>.4?'high':'medium',why:'even strength, and the picture lines repeat every '+(d<.02?'63.6 or 64':n>p?'63.56':'64.00')+' µs',line:n>p?T[0]:T[1]}
+}
+function symbol(data,L,fs,bw){ // how often the repeated piece comes back
+ const w=Math.max(2,Math.round(L/64)),hi=Math.floor(L*1.4)+2,sum=new Float64Array(hi+1);let used=0
+ for(const [a,b] of data){const n=a.length-L;if(n<hi*1.5)continue;const M=2*(1<<Math.ceil(Math.log2(n))),re=new Float64Array(M),im=new Float64Array(M);let mr=0,mi=0
+  for(let i=0;i<n;i++){re[i]=a[i]*a[i+L]+b[i]*b[i+L];im[i]=b[i]*a[i+L]-a[i]*b[i+L];mr+=re[i];mi+=im[i]}mr/=n;mi/=n;for(let i=0;i<n;i++){re[i]-=mr;im[i]-=mi}
+  fft(re,im);for(let i=0;i<M;i++){const q=Math.min(i,M-i)/M,p=q?Math.sin(Math.PI*q*w)/(w*Math.sin(Math.PI*q)):1;re[i]=(re[i]*re[i]+im[i]*im[i])*p*p;im[i]=0}
+  fft(re,im);for(let i=0;i<=hi;i++)sum[i]+=re[i]/(n-i);used++}
+ if(!used)return null
+ // the pieces also match themselves near zero; look only where a symbol can end
+ const lo=Math.floor(L*1.015)+w;let m=0,at=0;const v=[];for(let i=lo;i<hi;i++){v.push(sum[i]);if(sum[i]>m){m=sum[i];at=i}}
+ const rho=(m-quant(v,.1))/sum[0]                                    // share of the repeated piece's pattern that comes back one symbol later
+ return rho>.12&&at>lo+1&&at<hi-2?{Ts:at,z:rho*40,rho}:null
+}
+
+// ---------- everything together, over a stretch of the recording in seconds
+async function measureOne(src,E,opt={},say=()=>{}){
+ const from=Math.max(0,Math.round((opt.t0??0)/E.dt)),to=Math.min(E.env.length,Math.round((opt.t1??E.env.length*E.dt)/E.dt)),P=pulses(E,{...opt,from,to}),fs=src.fs,out={steady:P.steady,floor:P.floor,top:P.top,thr:P.thr,pulses:P.list,t0:from*E.dt,t1:to*E.dt}
+ if(src.phase)out.phase=true
+ if(P.steady){
+  const on=await spectrum(src,[[Math.round(from*E.b),to*E.b]]);if(!on)return {...out,none:true}
+  const given=opt.noise?opt.noise*fs/on.length:0,lo=given||quant(on,.05),hi=quant(on,.98),B=band(on,given?new Float64Array(on.length).fill(given*1.5):null,fs);out.contrast=DB(hi/lo);let mx=Math.max(...on);if(!B||DB(mx/lo)<6||(DB(hi/lo)<3&&DB(mx/quant(on,.5))<8))return {...out,none:true}
+  out.level=out.top;say('modulation');const spans=[];const a=from*E.b,b=to*E.b,S=65536;for(let k=0;k<28;k++){const i=Math.floor(a+(b-a-S)*k/27);if(i>=a&&i+S<=b&&(!spans.length||i>=spans.at(-1)[1]))spans.push([i,i+S])}if(!spans.length)spans.push([a,b])
+  // noise in the whole band, from the emptiest twentieth of the spectrum
+  const nz=src.phase?0:Math.min(lo*on.length,out.top*.98),mod=await modulation(src,spans,nz,B.width,B.centre)
+  if(mod.analog||/^FM/.test(mod.name)){B.lo=B.lo99;B.hi=B.hi99;B.width=B.hi-B.lo;B.centre=(B.hi+B.lo)/2;B.w99=true}   // FM has a tall middle and wide wings
+  return {...out,groups:[{steady:true,band:B,mod,level:out.top,n:0}],snr:src.phase?null:DB((out.top-nz)/nz)}
+ }
+ const off=[];let e=from*E.dt;for(const p of [...P.list,{t0:to*E.dt,t1:0}]){const a=Math.ceil((e+4e-6)*fs),b=Math.floor((p.t0-4e-6)*fs);if(b-a>64)off.push([a,b]);e=p.t1}
+ const quiet=await spectrum(src,off,1024,200),G=trains(P.list)
+ // nothing whole: measure what there is of the cut pulses
+ if(!G.length&&P.list.length)G.push({pw:null,p:P.list,level:median(P.list.map(p=>p.level)),n:P.list.length,type:'only cut-off pulses',time:0})
+ out.more=Math.max(0,G.length-6);out.groups=G.slice(0,6)
+ for(const [i,g] of out.groups.entries()){
+  say('signal '+(i+1)+' of '+out.groups.length);const sp=g.p.map(p=>[Math.ceil(p.t0*fs)+2,Math.floor(p.t1*fs)-2]).filter(([a,b])=>b-a>64)
+  const nf=sp.length&&median(sp.map(s=>s[1]-s[0]))<1500?256:1024,on=await spectrum(src,sp,nf,300),q=quiet&&(nf===1024?quiet:Float64Array.from({length:nf},(_,i)=>{let s=0;for(let k=0;k<4;k++)s+=quiet[i*4+k];return s}))
+  g.band=on&&band(on,q,fs);g.snr=DB(Math.max(g.level-P.floor,1e-15)/P.floor);g.duty=g.pri?g.pw/g.pri:null
+  g.mod=g.band?await modulation(src,sp,P.floor,g.band.width,g.band.centre):{name:'not known',sure:'low',why:'too little signal'}
+ }
+ for(const p of P.list){p.g=out.groups.findIndex(g=>g.p.includes(p))}
+ out.duty=P.list.reduce((s,p)=>s+p.pw,0)/((to-from)*E.dt);return out
+}
+
+// ---------- signals on the air at the same moment: find the occupied pieces of the band, cut each out, measure each alone
+async function regions(src,a,b){ // a..b in samples. Pieces of the band with empty space between them
+ const n=1024,w=hann(n),W=w.reduce((s,v)=>s+v*v,0)*n,RAW=[],T=Math.min(3000,Math.floor((b-a)/n)),st=(b-a-n)/Math.max(1,T-1),P=[],bw=src.fs/n;if(T<8||src.phase)return null
+ for(let t=0;t<T;t++){const x=await src.read(a+t*st,n);if(x.bad&&x.bad.includes(1))continue;const re=new Float64Array(n),im=new Float64Array(n);for(let i=0;i<n;i++){re[i]=x.re[i]*w[i];im[i]=x.im[i]*w[i]}fft(re,im)
+  const p=new Float32Array(n);for(let i=0;i<n;i++)p[(i+n/2)%n]=(re[i]*re[i]+im[i]*im[i])/W;const z=n/2,c=(p[z-4]+p[z+4])/2;for(let k=-3;k<=3;k++)p[z+k]=Math.min(p[z+k],c)
+  const s=new Float32Array(n);let u=0;for(let i=-4;i<n+4;i++){if(i+4<n)u+=p[i+4];if(i-5>=0)u-=p[i-5];if(i>=0&&i<n)s[i]=Math.max(u,0)/(Math.min(n-1,i+4)-Math.max(0,i-4)+1)}P.push(s);RAW.push(p)}
+ if(P.length<8)return null
+ const low=new Float32Array(n),col=new Float32Array(P.length);for(let j=0;j<n;j++){for(let t=0;t<P.length;t++)col[t]=P[t][j];low[j]=quant(col,.1)}
+ const base=Math.max(quant(low,.08),1e-16),fl=low.map(v=>Math.max(base,Math.min(v,base*5))),act=new Float64Array(n),pw=new Float64Array(n),hit=P.map(s=>{let m=0;for(const v of s)if(v>m)m=v;const h=new Uint8Array(n);for(let j=0;j<n;j++)if(s[j]>Math.max(fl[j]*5,m*1e-3)){h[j]=1;act[j]++;pw[j]+=s[j]}return h})
+ const need=Math.max(3,P.length*.004),gap=Math.max(3,Math.round(6e5/bw));let R=[],on=-1,e=0;for(let j=0;j<=n;j++){if(j<n&&act[j]>=need){if(on<0||j-e>gap){if(on>=0)R.push([on,e]);on=j}e=j}}if(on>=0)R.push([on,e])
+ R=R.map(([x,y])=>{let s=0,m=0;for(let j=x;j<=y;j++){s+=pw[j];m=Math.max(m,pw[j]/act[j])}return {x,y,pw:s,top:m,t:hit.map(h=>{let c=0;for(let j=x;j<=y;j++)c+=h[j];return c>=Math.max(1,(y-x+1)*.15)?1:0})}}).filter(r=>r.y-r.x>=2&&r.t.some(v=>v))
+ const same=(p,q)=>{let u=0,i=0;p.t.forEach((v,k)=>{if(v||q.t[k])u++;if(v&&q.t[k])i++});return u?i/u:0},inside=(p,q)=>{let c=0,i=0;p.t.forEach((v,k)=>{if(v){c++;if(q.t[k])i++}});return i/c}
+ const mirror=r=>{let s=0,c=0;r.t.forEach((v,t)=>{if(!v)return;const p=RAW[t];let a=0,b=0,aa=0,bb=0,ab=0,m=0;for(let j=Math.max(1,r.x);j<=r.y;j++){const u=Math.log(p[j]+1e-20),w=Math.log(p[n-j]+1e-20);a+=u;b+=w;aa+=u*u;bb+=w*w;ab+=u*w;m++}const d=Math.sqrt((aa-a*a/m)*(bb-b*b/m));if(d>0){s+=(ab-a*b/m)/d;c++}});return c?s/c:0}   // same fine pattern, flipped
+ // the receiver's own mirror image of a strong signal
+ R=R.filter(r=>!R.some(q=>q!==r&&q.top>r.top*100&&Math.min(n-r.x,q.y)-Math.max(n-r.y,q.x)>.6*(r.y-r.x)&&mirror(r)>.3))
+ // a signal beyond the edge folds back in at the other edge
+ R=R.filter(r=>!R.some(q=>q!==r&&q.pw>r.pw&&(r.x<=2&&q.y>=n-3||r.y>=n-3&&q.x<=2)&&inside(r,q)>.6))
+ // one signal with a hole in it (fading, or an FM signal's side bands): close together, always on and off together
+ for(let i=0;i+1<R.length;){const p=R[i],q=R[i+1];if((q.x-p.y)*bw<3e6&&same(p,q)>.85){p.y=q.y;p.pw+=q.pw;p.top=Math.max(p.top,q.top);p.t=p.t.map((v,k)=>v|q.t[k]);R.splice(i+1,1)}else i++}
+ const all=R.reduce((s,r)=>s+r.pw,0);R=R.filter(r=>r.pw>all*1e-4)
+ // at the same moment? Signals that only take turns are told apart by time already
+ let both=false;for(let i=0;i<R.length;i++)for(let j=0;j<i;j++)if(R[i].t.some((v,k)=>v&&R[j].t[k]))both=true
+ return {R:R.map(r=>({lo:(r.x-n/2)*bw,hi:(r.y+1-n/2)*bw,pw:r.pw})),both,noise:base/bw/.8}   // noise per Hz; the lowest places read a little low
+}
+function cutout(src,lo,hi,room){ // one piece of the band as a source of its own, at a lower rate. room: free space beside it, Hz
+ const NF=8192,fs=src.fs,bin=fs/NF,edge=Math.max(4*bin,Math.min(room*.45,1e6)),wide=hi-lo+2*edge;let M=NF;while(M>256&&M/2*bin>=wide*1.1)M/=2
+ const mid=Math.round((lo+hi)/2/bin),O=NF/8,k=NF/M,hop=NF-2*O,out={fs:fs*M/NF,fc:src.fc+mid*bin,n:Math.floor(src.n/k),type:src.type+', cut out',shift:mid*bin}
+ const g=new Float64Array(M);for(let i=0;i<M;i++){const f=((i<M/2?i:i-M)+mid)*bin,d=Math.max(lo-f,f-hi);g[i]=d<=0?1:d>=edge?0:.5+.5*Math.cos(Math.PI*d/edge)}
+ let cache=new Map
+ async function block(q){if(cache.has(q))return cache.get(q)
+  const s=q*hop-O,x=await src.read(Math.max(0,s),NF-Math.max(0,-s)),re=new Float64Array(NF),im=new Float64Array(NF),at=Math.max(0,-s);re.set(x.re,at);im.set(x.im,at);fft(re,im)
+  const r=new Float64Array(M),i2=new Float64Array(M);for(let i=0;i<M;i++){const j=(((i<M/2?i:i-M)+mid)%NF+NF)%NF;r[i]=re[j]*g[i];i2[i]=-im[j]*g[i]}fft(r,i2)
+  const a=O/k,m=hop/k,R=new Float32Array(m),I=new Float32Array(m),bad=x.bad&&x.bad.includes(1)?new Uint8Array(m):null,ph=-2*Math.PI*((mid*((s%NF+NF)%NF))%NF)/NF,c=Math.cos(ph)/NF,d=Math.sin(ph)/NF
+  for(let i=0;i<m;i++){const u=r[a+i],v=-i2[a+i];R[i]=u*c-v*d;I[i]=u*d+v*c;if(bad){const z=O+i*k-at;if(x.bad[z]||x.bad[z+k-1])bad[i]=1}}
+  const o={R,I,bad};if(cache.size>40)cache.delete(cache.keys().next().value);cache.set(q,o);return o}
+ out.read=async(a,m)=>{a=Math.max(0,Math.floor(a));m=Math.max(0,Math.min(m,out.n-a));const re=new Float32Array(m),im=new Float32Array(m),H=hop/k;let bad=null
+  for(let q=Math.floor(a/H);q*H<a+m;q++){const b=await block(q),i0=Math.max(a,q*H),i1=Math.min(a+m,(q+1)*H);re.set(b.R.subarray(i0-q*H,i1-q*H),i0-a);im.set(b.I.subarray(i0-q*H,i1-q*H),i0-a);if(b.bad){bad??=new Uint8Array(m);bad.set(b.bad.subarray(i0-q*H,i1-q*H),i0-a)}}
+  return bad?{re,im,bad}:{re,im}}
+ return out
+}
+async function measure(src,E,opt={},say=()=>{}){
+ const T=E.env.length*E.dt,t0=opt.t0??0,t1=opt.t1??T,one=()=>measureOne(src,E,opt,say).then(m=>({...m,spans:m.steady?[[t0,t1]]:m.pulses.map(p=>[p.t0,p.t1])}));say('which frequencies are in use')
+ const Q=await regions(src,Math.floor(t0*src.fs),Math.min(src.n,Math.floor(t1*src.fs)));if(!Q||Q.R.length<2||!Q.both)return one()
+ // several at once. Long recordings: the first 0.3 s is enough, and cutting out is slow
+ const end=Math.min(t1,t0+.3),L=Q.R.slice().sort((a,b)=>b.pw-a.pw).slice(0,6).sort((a,b)=>a.lo-b.lo),groups=[],pulses_=[],out={multi:true,steady:false,thr:Infinity,t0,t1:end,cutShort:end<t1,left:Q.R.length-L.length}
+ for(const [i,r] of L.entries()){const at=Q.R.indexOf(r),room=Math.min(at?r.lo-Q.R[at-1].hi:2e6,at+1<Q.R.length?Q.R[at+1].lo-r.hi:2e6),c=cutout(src,r.lo,r.hi,Math.max(0,room)),name='piece '+(i+1)+' of '+L.length
+  // only the asked stretch, plus nothing else
+  const from=Math.floor(t0*c.fs),sub={...c,n:Math.min(c.n-from,Math.floor((end-t0)*c.fs)),read:(a,m)=>c.read(from+Math.max(0,Math.floor(a)),Math.min(m,sub.n-Math.floor(a)))};say(name)
+  const e=await envelope(sub,()=>say(name)),m=await measureOne(sub,e,{join:opt.join,least:opt.least,noise:Q.noise},s=>say(name));if(m.none)continue
+  for(const p of m.pulses){p.t0+=t0;p.t1+=t0}
+  for(const g of m.groups){g.piece=i;if(g.steady){g.snr=m.snr;g.whole=[t0,end]}if(g.band){for(const k of ['lo','hi','lo99','hi99','centre'])g.band[k]+=c.shift;g.band.edge=g.band.lo<=-src.fs/2+.01*src.fs||g.band.hi>=src.fs/2-.01*src.fs}g.own=m.pulses;groups.push(g)}
+  for(const p of m.pulses){p.of=p.g>=0?m.groups[p.g]:null;p.piece=i;pulses_.push(p)}
+ }
+ if(!groups.length)return one()
+ const pwr=g=>g.level*(g.steady?1:Math.min(1,(g.time||0)/(end-t0)));groups.sort((a,b)=>pwr(b)-pwr(a));out.more=Math.max(0,groups.length-6);out.groups=groups.slice(0,6);out.pieces=L.length
+ for(const p of pulses_){p.g=p.of?out.groups.indexOf(p.of):-1;delete p.of}
+ out.pulses=pulses_.sort((a,b)=>a.t0-b.t0);out.floor=Q.noise*src.fs;out.top=NaN
+ const sp=[];if(groups.some(g=>g.steady))sp.push([t0,end]);else for(const p of out.pulses){const l=sp.at(-1);if(l&&p.t0<=l[1])l[1]=Math.max(l[1],p.t1);else sp.push([p.t0,p.t1])}out.spans=sp
+ return out
+}
+
+// ---------- the same signals on several antennas that were received at the same moment. L: [{src,E,M,clip}]
+const alike=(g,h)=>!!g.band&&!!h.band&&!g.steady===!h.steady&&Math.abs(g.band.centre-h.band.centre)<Math.max(1e6,.25*g.band.width)&&(g.steady||(g.pw==null?h.pw==null:h.pw!=null&&Math.abs(g.pw-h.pw)<Math.max(.15*g.pw,3e-6)))
+function quiet(E,off,nf,fs){ // the emptiest moments between the pulses: weak tails and other signals must not count as noise
+ const W=[];for(const [a,b] of off)for(let i=a;i+nf<=b;i+=nf){let s=0,c=0;for(let k=Math.ceil(i/E.b);k<Math.floor((i+nf)/E.b);k++){s+=E.env[k];c++}if(c&&s===s)W.push([i,s/c])}
+ if(!W.length)return off;const t=quant(W.map(w=>w[1]),.1)*1.5;return W.filter(w=>w[1]<=t).map(([i])=>[i,i+nf])}
+async function across(L){
+ const out=[],all=[];for(const [i,a] of L.entries())if(!a.M.none&&!a.src.phase)for(const g of a.M.groups)if(g.band)all.push({i,g})
+ all.sort((x,y)=>y.g.level-x.g.level)
+ for(const {i,g} of all){const old=out.find(s=>alike(s.g,g));if(old){old.own[i]??=g;continue}if(out.length>=6)continue;const own=[];own[i]=g;out.push({g,from:i,own})}
+ for(const s of out){ // strength on every antenna over the same stretches of time and the same band, also where the antenna alone hears too little
+  const g=s.g,M=L[s.from].M,fs=L[0].src.fs,on=g.steady?[[Math.ceil((g.whole?.[0]??M.t0??0)*fs),Math.floor((g.whole?.[1]??M.t1??0)*fs)]]:g.p.map(p=>[Math.ceil(p.t0*fs)+2,Math.floor(p.t1*fs)-2]).filter(([a,b])=>b-a>64),off=[]
+  if(!g.steady){let e=M.t0??0;for(const p of [...(g.own||M.pulses),{t0:M.t1,t1:0}]){const a=Math.ceil((e+4e-6)*fs),b=Math.floor((p.t0-4e-6)*fs);if(b-a>300)off.push([a,b]);e=Math.max(e,p.t1)}}
+  const nf=on.length&&median(on.map(x=>x[1]-x[0]))<1500?256:1024,j0=Math.max(0,Math.round((g.band.lo/fs+.5)*nf)),j1=Math.min(nf,Math.max(j0+1,Math.round((g.band.hi/fs+.5)*nf)));s.at=[]
+  for(const a of L){const x=on.length&&await spectrum(a.src,on,nf,160),q=off.length?await spectrum(a.src,quiet(a.E,off,nf,fs),nf,160):null;if(!x){s.at.push(null);continue}
+   let p=0,z=0;const low=q?0:quant(x,.05);for(let j=j0;j<j1;j++){p+=x[j];z+=q?q[j]:low}s.at.push({level:Math.max(p-z,0),noise:z,snr:p>z?DB((p-z)/z):-99})}
+  s.best=-1;for(const [k,v] of s.at.entries())if(v&&v.snr>1&&!(L[k].clip>.01)&&(s.best<0||v.level>s.at[s.best].level))s.best=k
+ }
+ const much=s=>s.g.level*(s.g.steady?L[0].src.n/L[0].src.fs:s.g.time||0);return out.filter(s=>s.best>=0||L.some(a=>a.clip>.01)).sort((a,b)=>much(b)-much(a))   // what is on the air most comes first
+}
+
+// made-up signal for trying the page: OFDM video bursts, a chirp in the gaps, a weak steady carrier
+function demo(){
+ const fs=20e6,n=Math.round(fs*.06),re=new Float32Array(n),im=new Float32Array(n);let s=12345;const R=()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff,G=()=>Math.sqrt(-2*Math.log(R()+1e-12))*Math.cos(2*Math.PI*R())
+ for(let i=0;i<n;i++){re[i]=G()*.002;im[i]=G()*.002}
+ for(let t=.001;t<.058;t+=.007)for(let y=0,at=Math.round(t*fs);y<44&&at+2176<n;y++,at+=2176){const a=new Float64Array(2048),b=new Float64Array(2048);for(let k=1;k<=740;k++)for(const j of [k,2048-k]){a[j]=(R()>.5?1:-1)*.0045;b[j]=(R()>.5?1:-1)*.0045}fft(a,b);for(let i=0;i<2176;i++){const j=(i+2048-128)%2048;re[at+i]+=a[j];im[at+i]+=b[j]}}
+ for(let t=.0063;t<.058;t+=.007){const at=Math.round(t*fs),m=Math.round(5e-4*fs);for(let i=0;i<m&&at+i<n;i++){const u=i/fs,f=2*Math.PI*(-2e6*u+4e6/5e-4/2*u*u);re[at+i]+=.05*Math.cos(f);im[at+i]+=.05*Math.sin(f)}}
+ // four receivers: the same signal at four strengths, each with its own noise
+ const ants=[.6,.35,1,.03].map((k,j)=>{const x=re.map(v=>v*k+(j?G()*.002:0)),y=im.map(v=>v*k+(j?G()*.002:0));return {fs,fc:5800e6,n,type:'made-up signal',async read(a,m){a=Math.max(0,Math.floor(a));return {re:x.slice(a,a+m),im:y.slice(a,a+m)}}}})
+ ants[0].ants=ants;ants[0].names=['mid_1','mid_2','left_fold','right_head'];return ants[0]
+}
+if(typeof module!=='undefined')module.exports={fft,openRaw,openNpy,openIqp,sidecar,envelope,pulses,trains,regions,cutout,measureOne,spectrum,band,measure,across,demo,DB,median}
+// Telemetry charts: ChatGPT's Black Hole Analyzer 0.2, kept as it was except for the hooks to the rest of the page.
+const Tele=(()=>{
+let onNew=()=>{},onShow=()=>{},onMove=()=>{}
+const $=id=>document.getElementById('t-'+id)
+const colors=['#60e3c1','#75adff','#ed98ee','#f9ce74','#99d8ff','#c7ed8a']
+const header='t_ms,kind,name,value,unit,status,source,age_ms'
+const statuses=['ok','stale','read_error','unsupported','freshness_unknown']
+function el(tag,text,root){let n=document.createElement(tag);n.textContent=text;root.append(n);return n}
+function fields(s){
+ if(!s.includes('"'))return s.split(',')
+ let a=[],v='',q=false,end=false
+ for(let i=0;i<s.length;i++){
+  let c=s[i]
+  if(q){if(c!='"')v+=c;else if(s[i+1]=='"'){v+='"';i++}else{q=false;end=true}}
+  else if(c==','){a.push(v);v='';end=false}
+  else if(c=='"'&&!v&&!end)q=true
+  else if(end||c=='"')throw Error('Invalid CSV quoting')
+  else v+=c
+ }
+ if(q)throw Error('Unclosed quote')
+ return [...a,v]
+}
+function parse(text,name){
+ let partial=!text.endsWith('\n'), lines=text.slice(0,text.lastIndexOf('\n')+1).replace(/^\uFEFF/,'').split(/\r?\n/)
+ if(lines.shift()!==header)throw Error(name+' — expected a tgbb-0.2 CSV header')
+ let meta=Object.create(null),rows=[],last=-1,first
+ for(let [idx,line] of lines.entries()){
+  if(!line)continue
+  let fail=msg=>{throw Error(name+' · line '+(idx+2)+' · '+msg)}
+  let f=fields(line),[time,k,n,v,u,s,src,age]=f,t=Number(time)
+  if(f.length!==8||!n||!['metric','meta','event'].includes(k)||!statuses.includes(s))fail('Invalid row or status')
+  if(!/^\d+$/.test(time)||!Number.isSafeInteger(t)||t<last||age&&!/^\d+$/.test(age))fail('Invalid time or age')
+  last=t;first??=t
+  if(k==='meta'){if(n in meta&&meta[n]!==v)fail('Conflicting '+n);meta[n]=v;continue}
+  if(k==='metric'&&(['unsupported','read_error'].includes(s)!==(v==='')))fail('Value does not match status')
+  let x=v.trim()!==''&&Number.isFinite(+v)?+v:null
+  rows.push({t,k,n,v,u,s,src,age,x})
+ }
+ for(let key of ['schema','session','model','firmware','recorder'])if(!meta[key])throw Error(name+' — missing '+key)
+ if(meta.schema!=='tgbb-0.2')throw Error('Unsupported schema '+meta.schema)
+ return {name,meta,rows,first,last,partial}
+}
+function analyze(parts){
+ parts.sort((a,b)=>a.first-b.first||a.name.localeCompare(b.name,undefined,{numeric:true}))
+ let {meta,first}=parts[0],last=parts.at(-1).last,events=[],channels=new Map(),notes=[],breaks=[],switches=[],ok=0,errors=0,flagged=0
+ for(let [i,p] of parts.entries()){
+  if(p.partial)notes.push(p.name+' — unfinished last line ignored')
+  if(i){
+   let prev=parts[i-1]
+   for(let key of ['session','model','firmware','recorder','boot','time_base'])if(meta[key]!==p.meta[key])throw Error('Cannot combine different '+key+' values. Open separately.')
+   if(p.first<prev.last||prev.partial||!prev.rows.some(r=>r.n==='stop'&&r.v==='size_limit'&&r.k==='event')||!p.rows.some(r=>r.n==='start'&&r.v==='continued'&&r.k==='event'))throw Error('Expected non-overlapping size_limit / continued parts of one session.')
+   let num=a=>Number(a.name.match(/rec_(\d+)\.csv$/i)?.[1])
+   if(num(p)-num(prev)>1){notes.push('Missing recording part before '+p.name);breaks.push(p.first)}
+  }
+  for(let r of p.rows){
+   if(r.k==='event'){events.push(r);if(r.n==='gap')breaks.push(r.t);if(r.n==='rx_selection')switches.push(r.t);continue}
+   let key=JSON.stringify([r.n,r.u,r.src])
+   if(!channels.has(key))channels.set(key,{n:r.n,u:r.u,src:r.src,rows:[],count:0,sum:0,min:Infinity,max:-Infinity,counts:Object.fromEntries(statuses.map(s=>[s,0]))})
+   let c=channels.get(key);c.rows.push(r);c.counts[r.s]++
+   if(r.s==='ok'){ok++;c.lastGood=r.t;if(r.x!==null){c.count++;c.sum+=r.x;c.min=Math.min(c.min,r.x);c.max=Math.max(c.max,r.x)}}
+   else if(r.s==='read_error')errors++;else flagged++
+  }
+ }
+ let stop=parts.at(-1).rows.filter(r=>r.k==='event').at(-1)
+ let early=[...channels.values()].filter(c=>c.lastGood!==undefined&&last-c.lastGood>60000)
+ if(early.length)notes.push(early.length+' of '+channels.size+' channels have no OK reading in the final minute. See Last OK in channel statistics.')
+ let state=stop?.n!=='stop'?'Recording or cut off':stop.v==='size_limit'?'Continues in next file':stop.v==='end_of_log'?'End of log':'Stopped'
+ if(parts[0].rows.some(r=>r.k==='event'&&r.n==='start'&&r.v==='continued'))notes.push('Starts mid-session')
+ return {meta,first,last,events,channels:[...channels.values()],notes,breaks,switches,ok,errors,flagged,state,names:parts.map(p=>p.name)}
+}
+let data,lo,hi,at,graphs=[],generation=0,watching=false,drag=null
+const num=x=>Number.isFinite(x)?x.toLocaleString('en-US',{maximumFractionDigits:3}):'—'
+const fmt=t=>[Math.floor(t/3600000),Math.floor(t/60000)%60,Math.floor(t/1000)%60].map(v=>String(v).padStart(2,'0')).join(':')
+const elapsed=t=>fmt(t-data.first)+'.'+String(Math.round(t-data.first)%1000).padStart(3,'0')
+const label=c=>c.n.replace(/^dji_/,'DJI ').replaceAll('_',' ')
+const unit=u=>u==='degC'?'°C':u
+function stats(){
+ return [['Channel','Source','Unit','Min','Mean','Max','Last OK (elapsed)','OK','Errors','Stale','Unverified','Unsupported'],...data.channels.map(c=>[c.n,c.src,c.u,...[c.min,c.sum/c.count,c.max].map(x=>Number.isFinite(x)?+x.toFixed(4):'—'),c.lastGood===undefined?'—':elapsed(c.lastGood),...['ok','read_error','stale','freshness_unknown','unsupported'].map(s=>c.counts[s])])]
+}
+function present(d,keep=false){
+ if(!keep)onNew()
+ if(d.names.some(n=>n.toLowerCase()==='latest.csv'))d.notes.push('Newest values only · no recording history in latest.csv.')
+ let follow=!keep||hi>=data.last,stick=!keep||at>=data.last,range=keep?hi-lo:0,full=!keep||lo===data.first&&follow
+ data=d
+ if(full||lo<d.first||hi>d.last){lo=d.first;hi=d.last}
+ else if(follow){hi=d.last;lo=Math.max(d.first,hi-range)}
+ if(stick||at<lo||at>hi)at=hi
+ $('report').hidden=false;onShow()
+ $('title').textContent=d.names.join('  +  ')
+ $('state').textContent=(watching?'Watching · ':'')+d.state
+ $('subtitle').textContent=[d.meta.model,'Firmware '+d.meta.firmware,d.meta.recorder,d.meta.time_base==='first_line'?'Relative to first log line':'Device clock · '+(d.meta.time_base||'boot')].join('   /   ')
+ $('notice').textContent=d.notes.join('\n')
+ $('summary').replaceChildren()
+ for(let [k,v] of [['Elapsed',fmt(d.last-d.first)],['OK readings',num(d.ok)],['Read errors',num(d.errors)],['Other flagged',num(d.flagged)]]){
+  let a=el('article','',$('summary'));el('small',k,a);let b=el('strong',v,a);if(k==='Read errors'&&d.errors)b.className='amber'
+ }
+ $('meta').textContent=Object.entries(d.meta).map(([k,v])=>k+'   '+v).join('\n')
+ $('table').replaceChildren();let table=el('table','',$('table'))
+ let filter=$('filter'),prior=keep?filter.value:''
+ filter.replaceChildren(new Option('All channels',''))
+ stats().forEach((row,i)=>{
+  let tr=el('tr','',table)
+  row.forEach((v,j)=>{let cell=el(i?'td':'th',v,tr);if(i&&j>=8&&v)cell.className='amber'})
+  if(i)filter.add(new Option(row[0]+' · '+row[1]+' '+row[2],String(i)))
+ })
+ filter.value=prior
+ $('eventTitle').textContent='Events · '+d.events.length
+ $('eventList').replaceChildren()
+ for(let e of d.events){
+  let b=el('button',elapsed(e.t)+'  '+e.n+' '+e.v,$('eventList'))
+  b.onclick=()=>{lo=d.first;hi=d.last;at=e.t;paint();$('bar').scrollIntoView()}
+ }
+ build()
+}
+function build(){
+ graphs=[];$('plots').replaceChildren()
+ let groups=new Map()
+ data.channels.forEach((c,i)=>{
+  if($('filter').value&&+$('filter').value!==i+1)return
+  let key=c.u||c.n
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(c)
+ })
+ const order=['degC','rpm','%','MiB','mV','raw','bool']
+ for(let [u,all] of [...groups].sort(([a],[b])=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))){
+  for(let i=0;i<all.length;i+=6){
+   let series=all.slice(i,i+6)
+   let card=el('div','',$('plots'));card.className='card'
+   let title=el('h2',({degC:'Temperature',rpm:'Fan speed',MiB:'Memory',mV:'Voltage','%':'Percentage',bool:'State'})[u]||(series.every(c=>/^rx_/.test(c.n))?'Antenna strength':label(series[0])),card)
+   el('small','  /  '+unit(u),title)
+   let canvas=el('canvas','',card),legend=el('div','',card);legend.className='legend'
+   let tags=series.map((c,j)=>{let tag=el('span','',legend);tag.style.setProperty('--ink',colors[j]);return tag})
+   let g={canvas,series,tags};graphs.push(g)
+   let locate=e=>Math.round(lo+Math.max(0,Math.min(1,(e.clientX-canvas.getBoundingClientRect().left-55)/Math.max(1,canvas.clientWidth-71)))*(hi-lo))
+   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=locate(e);inspect(drag)}
+   canvas.onpointermove=e=>inspect(locate(e))
+   canvas.onpointercancel=()=>{drag=null;inspect(at)}
+   canvas.onpointerup=e=>{let t=locate(e);if(drag!==null&&Math.abs(t-drag)>Math.max(1,(hi-lo)*.015)){lo=Math.min(t,drag);hi=Math.max(t,drag)}drag=null;at=t;paint()}
+   canvas.ondblclick=reset
+  }
+ }
+ paint()
+}
+function index(rows,t){
+ let l=0,h=rows.length
+ while(l<h){let m=(l+h)>>1;if(rows[m].t<=t)l=m+1;else h=m}
+ return l-1
+}
+function draw(g){
+ let {canvas,series}=g,w=canvas.clientWidth,h=190,dpr=window.devicePixelRatio||1
+ canvas.width=w*dpr;canvas.height=h*dpr
+ let ctx=canvas.getContext('2d');ctx.scale(dpr,dpr)
+ let low=Infinity,high=-Infinity
+ let slices=series.map(c=>c.rows.slice(index(c.rows,lo-1)+1,index(c.rows,hi)+1))
+ for(let rows of slices)for(let r of rows)if(r.x!==null){low=Math.min(low,r.x);high=Math.max(high,r.x)}
+ let empty=low===Infinity
+ if(empty||series[0].u==='bool'){low=0;high=1}else if(low===high){low--;high++}
+ const X=t=>55+(w-71)*(t-lo)/Math.max(1,hi-lo),Y=v=>153-(v-low)*132/(high-low)
+ g.X=X
+ ctx.font='11px Consolas,monospace';ctx.fillStyle='#99acc1';ctx.strokeStyle='#263647'
+ for(let i=0;i<=4;i++){
+  let y=21+33*i;ctx.textAlign='right'
+  if(!empty)ctx.fillText(num(high-i*(high-low)/4),49,y+4,47)
+  ctx.beginPath();ctx.moveTo(55,y);ctx.lineTo(w-16,y);ctx.stroke()
+ }
+ let steps=Math.max(1,Math.floor((w-71)/110))
+ for(let i=0;i<=steps;i++){
+  let t=Math.round(lo+(hi-lo)*i/steps);ctx.textAlign=i===0?'left':i===steps?'right':'center'
+  ctx.fillText(hi-lo<10000?elapsed(t):fmt(t-data.first),X(t),184)
+ }
+ if(empty){ctx.textAlign='center';ctx.fillText('No numeric samples in range',w/2,90)}
+ for(let e of data.events)if(e.t>=lo&&e.t<=hi){ctx.fillStyle=e.n==='gap'?'#ff9a62':'#8293aa88';ctx.fillRect(X(e.t),10,1,148)}
+ slices.forEach((rows,j)=>{
+  let prev=null;ctx.strokeStyle=colors[j];ctx.lineWidth=1.6;ctx.beginPath()
+  for(let r of rows){
+   let x=X(r.t)
+   if(r.s==='read_error'){ctx.fillStyle='#ff7e79';ctx.fillRect(x-1,157,2,7)}
+   if(r.x===null){prev=null;continue}
+   let y=Y(r.x)
+   if(r.s!=='ok'){ctx.fillStyle='#ffbc78';ctx.fillRect(x-2,y-2,4,4);prev=null;continue}
+   if(prev&&indexTimes(data.breaks,r.t)===indexTimes(data.breaks,prev.t)&&!(/^rx_/.test(r.n)&&indexTimes(data.switches,r.t)!==indexTimes(data.switches,prev.t))){ // an antenna that was switched off has a hole, not a line
+    if(r.u==='bool')ctx.lineTo(x,Y(prev.x))
+    ctx.lineTo(x,y)
+   }else ctx.moveTo(x,y)
+   ctx.fillStyle=colors[j];ctx.fillRect(x-1,y-1,2,2);prev=r
+  }
+  ctx.stroke()
+ })
+ g.base=document.createElement('canvas');g.base.width=canvas.width;g.base.height=canvas.height;if(canvas.width)g.base.getContext('2d').drawImage(canvas,0,0)
+}
+function indexTimes(arr,t){let i=0,h=arr.length;while(i<h){let m=(i+h)>>1;if(arr[m]<=t)i=m+1;else h=m}return i}
+function inspect(t,fromPanel=false){
+ if(!fromPanel)onMove((t-data.first)/1000)
+ at=t;$('scrub').value=t;$('cursor').textContent=elapsed(t)+'  ·  t_ms '+t
+ for(let g of graphs){
+  let ctx=g.canvas.getContext('2d');ctx.clearRect(0,0,g.canvas.clientWidth,190);if(g.base.width)ctx.drawImage(g.base,0,0,g.canvas.clientWidth,190)
+  ctx.fillStyle='#e7f5ffbb';ctx.fillRect(g.X(t)-.5,9,1,155)
+  if(drag!==null){ctx.fillStyle='#68dbce33';ctx.fillRect(g.X(drag),9,g.X(t)-g.X(drag),155)}
+  g.series.forEach((c,i)=>{
+   let r=c.rows[index(c.rows,t)],tag=g.tags[i]
+   tag.textContent=label(c)+(g.series.some(other=>other!==c&&other.n===c.n)?' ['+c.src+']':'')+'  '+(!r?'—':(r.v||'—')+' '+(r.s==='ok'?'':r.s+' ')+'@ '+elapsed(r.t)+(t-r.t>10000?' · '+fmt(t-r.t)+' ago':'')+(r.age?' · age '+r.age+' ms':''))
+  })
+ }
+}
+function paint(quiet){$('scrub').min=lo;$('scrub').max=hi;graphs.forEach(draw);inspect(at,quiet===true)}
+function reset(){lo=data.first;hi=data.last;paint()}
+$('scrub').oninput=e=>inspect(+e.target.value)
+$('reset').onclick=reset;$('filter').onchange=build
+$('zoom').onclick=()=>{let span=Math.max(1,Math.floor((hi-lo)/2));lo=Math.max(data.first,Math.min(at-Math.floor(span/2),data.last-span));hi=Math.min(data.last,lo+span);paint()}
+window.addEventListener('resize',()=>{if(data)paint(true)})
+$('save').onclick=()=>{
+ let csv=stats().map(row=>row.map(v=>'"'+String(v).replace(/^(?=\s*[=+@-])/,(m)=>typeof v==='number'?'':"'").replaceAll('"','""')+'"').join(',')).join('\r\n')
+ let a=document.createElement('a');a.download='channel-statistics.csv';a.href=URL.createObjectURL(new Blob([csv+'\r\n'],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function stopWatch(){
+ generation++;watching=false;$('pause').hidden=true
+ if(data)$('state').textContent=data.state
+}
+function problem(err){$('notice').textContent=err.message+(data?'\nShowing the last successfully loaded data.':'')}
+async function loadFiles(files){
+ if(!files.length)return
+ stopWatch();let id=generation
+ try{
+  let parts=[]
+  for(let f of files)parts.push(parse(await f.text(),f.name))
+  if(id===generation)present(analyze(parts))
+ }catch(err){if(id===generation)problem(err)}
+}
+$('pause').onclick=stopWatch
+$('watch').onclick=async()=>{
+ if(!window.showOpenFilePicker){$('notice').textContent='Watch file needs a desktop browser with file access, such as Edge or Chrome. Open files works for snapshots.';return}
+ try{
+  let [handle]=await window.showOpenFilePicker({types:[{description:'Recording',accept:{'text/csv':['.csv']}}]})
+  stopWatch();let id=generation,old='',loaded=false
+  watching=true;$('pause').hidden=false
+  async function poll(){
+   if(id!==generation)return
+   try{
+    let f=await handle.getFile(),key=f.size+'-'+f.lastModified
+    if(key!==old){
+     let text=await f.text();if(id!==generation)return
+     let d=analyze([parse(text,f.name)])
+     present(d,loaded&&data.meta.session===d.meta.session&&data.first===d.first)
+     old=key;loaded=true
+     if(d.state==='Continues in next file'){$('notice').textContent='File rotated. Watch the next recording or open completed parts together.';stopWatch();return}
+    }
+   }catch(err){if(id===generation){old='';problem(err);$('state').textContent='Waiting for complete data'}}
+   if(id===generation)setTimeout(poll,2000)
+  }
+  poll()
+ }catch(err){if(err.name!=='AbortError')problem(err)}
+}
+function demo(){
+ stopWatch()
+ let rows=[header]
+ for(let [n,v] of Object.entries({schema:'tgbb-0.2',session:'synthetic',model:'Demo',firmware:'simulated',recorder:'example'}))rows.push([0,'meta',n,v,'','ok','demo',''].join(','))
+ for(let i=0;i<=240;i++){
+  let t=i*1000
+  if(i%80===0)rows.push([t,'event',['start','mod_start','mod_stop','stop'][i/80],i===80||i===160?'demo_mod':'','','ok','demo',''].join(','))
+  let load=Math.max(0,Math.min(1,(i-80)/60,(220-i)/60))
+  for(let [n,x,u] of [['dji_rf_group_temp',36+15*load+Math.sin(i/12),'degC'],['battery_temp',27+i/40,'degC'],['fan_speed',Math.round(3100+3400*load+100*Math.cos(i/6)),'rpm']]){
+   let err=n==='dji_rf_group_temp'&&i>=120&&i<126
+   rows.push([t,'metric',n,err?'':+x.toFixed(2),u,err?'read_error':'ok','demo',''].join(','))
+  }
+ }
+ present(analyze([parse(rows.join('\n')+'\n','Demo · synthetic readings')]))
+}
+return {load:loadFiles,demo,stop:stopWatch,paint:()=>data&&paint(true),get has(){return !!data},get test(){return {parse,analyze,fields,get data(){return data},get graphs(){return graphs},get lo(){return lo},get hi(){return hi},get at(){return at},inspect,watching:()=>watching}},
+ hooks:h=>({onNew,onShow,onMove}=h),
+ show(t){const s=data.first+Math.round(t*1000);if(s<lo||s>hi)return false;inspect(s,true);return true}}
+})()
+// Radio signals: Black Hole Spectrum 0.2 (Claude), with antenna tabs and a marker added from ChatGPT's slice view
+const Radio=(()=>{
+const $=id=>document.getElementById(id),COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#9887ef']
+let S=null,E=null,M=null,V=[0,1],spec=null,name='',files=[],gen=0,wf=null,hover=null,seen=[],watching=false,mrange=null
+const note=t=>$('notice').textContent=t||'',busy=t=>$('busy').textContent=t||'',tick=()=>new Promise(r=>setTimeout(r))
+const mhz=f=>(f/1e6).toFixed(Math.abs(f)<1e8?3:2),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const tm=s=>s==null||!isFinite(s)?'–':s>=1?s.toFixed(3)+' s':s>=1e-3?(s*1e3).toFixed(3)+' ms':(s*1e6).toFixed(1)+' µs'
+const dbs=v=>DB(v).toFixed(1)
+for(const k in TYPES)$('type').add(new Option(k+' ('+TYPES[k][1]+')',k))
+// ---------- antennas. A: every antenna known; now: in the newest recording. The goggles have six for four receivers, so never six at one moment
+const SIX={mid_1:'Middle 1',mid_2:'Middle 2',left_fold:'Left fold-out',left_head:'Left headband',right_fold:'Right fold-out',right_head:'Right headband'},ORDER=[['Middle 1','mid_1'],['Middle 2','mid_2'],['Left (fold-out or headband, not stated)','left'],['Right (fold-out or headband, not stated)','right']]
+let A=[],cur=0,sigs=[],pick=null
+const goggles=()=>A.some(a=>a.id in SIX),A0=()=>A[cur],many=()=>A.length>1
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1e3);return s<90?Math.round(s)+' s ago':s<5400?Math.round(s/60)+' min ago':'long ago'},fresh=a=>a.now&&(!watching||(!a.late&&Date.now()-a.shown<5000)) // late: the file was old already when it was found
+function name4(src,names){const L=src.ants||[src],given=names&&names.length===L.length?names:null
+ return L.map((s,i)=>{if(given)return {src:s,id:given[i],label:SIX[given[i]]||given[i]};if(/^iqp/.test(s.type)&&L.length===4)return {src:s,id:ORDER[i][1],label:ORDER[i][0]};return {src:s,id:'a'+(i+1),label:src.ab?'Antenna '+'AB'[i]:'Antenna '+(i+1)}})}
+function sigName(s){const g=s.g,c=s.fc+g.band.centre;return (s.fc?mhz(c):(c>=0?'+':'')+mhz(c))+' MHz, '+g.mod.name+(g.steady?', continuous':g.pw?', '+tm(g.pw)+' pulses':'')}
+const chosen=()=>sigs.find(s=>pick&&Math.abs(s.fc+s.g.band.centre-pick.c)<Math.max(1e6,.25*s.g.band.width)&&(!pick.pw||!s.g.pw||Math.abs(s.g.pw-pick.pw)<.2*pick.pw))||sigs[0]
+// what one antenna got of the chosen signal; an antenna heard earlier answers from its own last recording
+function got(a,s){if(!s)return null;const q=a.now?s:(a.sigs||[]).find(o=>Math.abs(o.fc+o.g.band.centre-s.fc-s.g.band.centre)<Math.max(1e6,.25*s.g.band.width)&&!o.g.steady===!s.g.steady&&(s.g.pw==null||o.g.pw==null||Math.abs(o.g.pw-s.g.pw)<.2*s.g.pw));if(!q)return null;const k=a.k,v=q.at[k];return v?{...v,g:q.own[k],best:q.best===k,top:q.best>=0?q.at[q.best].level:null}:null}
+function antennas(){ // tabs and the side-by-side table
+ $('antbox').hidden=!many();if(!many())return
+ const s=chosen(),live=A.filter(fresh),T=$('ants'),keep=T.contains(document.activeElement)&&document.activeElement.dataset.id;T.textContent=''
+ const slots=goggles()?Object.keys(SIX).map(id=>A.find(a=>a.id===id)||{id,label:SIX[id],gone:true}).concat(A.filter(a=>!(a.id in SIX))):A
+ for(const a of slots){const v=a.gone?null:got(a,s),b=document.createElement('button'),on=a===A0(),f=!a.gone&&fresh(a);b.dataset.id=a.id;b.setAttribute('role','tab');b.setAttribute('aria-selected',on);b.className='ant'+(on?' on':'')+(f?' now':'');b.disabled=!!a.gone
+  b.innerHTML='<b>'+esc(a.label.split(' (')[0])+'</b><span>'+(a.gone?'–':!sigs.length&&a.now?'no signal':v&&v.snr>1?dbs(v.level)+' dBFS':'too weak')+'</span><small>'+(a.gone?(watching?'not received yet':'not in this recording'):f?(watching?'receiving now':'recorded')+(v?.best&&a.now?' · <em>strongest</em>':''):'last heard '+ago(a.when))+'</small>'
+  if(!a.gone)b.onclick=()=>show(A.indexOf(a));T.append(b);if(keep===a.id)b.focus()}
+ $('antnote').textContent=(goggles()?'The goggles have six antennas but only four receivers: the two in the middle, and on each side the fold-out or the headband. ':'')+(live.length?live.length+' antennas '+(watching?'received at the same moment':'recorded at the same moment')+'.':watching?'No new recording is coming in.':'')+(A.some(a=>!a.now)?' The others show their own last recording and are left out when the strongest is chosen.':'')
+ const Q=$('antsig');Q.hidden=sigs.length<2;Q.textContent='';for(const [i,q] of sigs.entries())Q.add(new Option(sigName(q),i,false,q===s));$('antone').textContent=sigs.length===1?sigName(s):''
+ if(S?.phase||!s){$('antcmp').innerHTML='<p class="dim">'+(S?.phase?'This recording keeps only the phase, so strengths cannot be compared.':'No signal stands out on any antenna.')+'</p>';return}
+ const lv=A.map(a=>got(a,s)).filter(v=>v&&v.snr>1).map(v=>DB(v.level)),hi=Math.max(...lv),lo=Math.min(hi-20,Math.min(...lv)-3)
+ const cell=(l,t)=>'<td data-l="'+l+'">'+t+'</td>'
+ $('antcmp').innerHTML='<table class="cmp"><thead><tr>'+['Antenna','Strength','To the strongest','Over the noise','Frequency','PRF','PRI','Pulse width','Modulation (guess)'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+[...A].sort((a,b)=>b.now-a.now||(DB(got(b,s)?.level||0)-DB(got(a,s)?.level||0))).map(a=>{const v=got(a,s),ok=v&&v.snr>1,g=ok?v.g:null,f=g?facts(g,a.src):null,best=a.now&&v?.best,L=ok?DB(v.level):0,cl=a.clip>1e-4
+  return '<tr class="'+(best?'best':'')+(fresh(a)?'':' old')+'"><td>'+esc(a.label)+'<small>'+(best?'<em>strongest</em>':fresh(a)?'':'last heard '+ago(a.when))+(cl?' overloaded in '+(a.clip*100).toFixed(1)+' %':'')+'</small></td>'
+  +cell('Strength',ok?'<span class="bar"><i style="width:'+Math.max(2,(L-lo)/(hi-lo)*100).toFixed(1)+'%"></i></span>'+L.toFixed(1)+' dBFS':'not heard')
+  +cell('To the strongest',ok&&a.now&&v.top?(best?'–':(L-DB(v.top)).toFixed(1)+' dB'):'–')+cell('Over the noise',ok?v.snr.toFixed(0)+' dB':'–')
+  +(f?cell('Frequency',f.freq)+cell('PRF',g.steady?'continuous':f.prf)+cell('PRI',f.pri)+cell('Pulse width',f.pw)+cell('Modulation (guess)',esc(g.mod.name)):'<td colspan="5" class="dim" data-l="Readings">'+(ok?'too weak to measure on this antenna alone':'–')+'</td>')+'</tr>'}).join('')+'</tbody></table>'}
+async function show(i){if(i===cur||!A[i])return;const o=A0();cur=i;const a=A0();if(!(a.when===o.when))V=[0,a.E.env.length*a.E.dt];if(!a.now||!o.now)mrange=null
+ S=a.src;E=a.E;M=a.M;wf=spec=null;at=null;const g=gen;head();cards();table();antennas();draw();await view(g);if(mark!=null&&!(await setMark(mark,true)))mark=null}
+$('antsig').onchange=()=>{const s=sigs[+$('antsig').value];pick={c:s.fc+s.g.band.centre,pw:s.g.pw};antennas()}
+setInterval(()=>{if(watching&&many())antennas()},1000)
+let mark=null,at=null,onNew=()=>{},onShow=()=>{},onMove=()=>{},last=0;const pg=t=>f=>{const n=Date.now();if(n-last>150){last=n;busy(t+' '+Math.round(f*100)+' %')}}
+
+async function open(list,over={}){
+ const g=++gen;note('');files=list;const js=list.filter(f=>/\.json$/i.test(f.name)),d=list.filter(f=>!/\.json$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))
+ if(!d.length)throw Error('Choose the recording itself, not only its .json.')
+ const f=d[0],ext=f.name.split('.').pop().toLowerCase();let c={fs:0,fc:0,note:''}
+ if(js.length)try{c=sidecar(JSON.parse(await js[0].text()))}catch(e){note('The .json could not be read: '+e.message)}
+ if(over.fc!=null)c.fc=over.fc;let src,pair=null
+ busy('Opening '+f.name)
+ if(ext==='iqp')src=await openIqp(d,c.fc,pg('Reading frames'))
+ else{const guess=/(\d+(?:\.\d+)?)\s*(?:msps|ms\/s)/i.exec(f.name),rate=over.fs||c.fs||(guess?+guess[1]*1e6:0),type=over.type||(TYPES[ext]?ext:ext==='npy'?'cf32':'cs16')
+  if(!rate)note('No .json with it, so the sample rate is not known. I used 40 MS/s. Set the right one above and press Apply: every width and time depends on it.')
+  src=ext==='npy'?await openNpy(f,rate||40e6,c.fc):await openRaw(f,type,rate||40e6,c.fc);src.raw=ext!=='npy'
+  // Open58 with two antennas: NAME.cs16 and NAME-b.cs16
+  if(src.raw){const stem=f.name.replace(/(-b)?\.[^.]+$/,''),a=d.find(x=>x.name===stem+'.'+ext),b=d.find(x=>x.name===stem+'-b.'+ext);if(a&&b){pair=b;src=await openRaw(a,type,rate||40e6,c.fc);const s=await openRaw(b,type,rate||40e6,c.fc);src.n=s.n=Math.min(src.n,s.n);src.raw=s.raw=true;src.ants=[src,s];src.ab=true}}}
+ if(!src.fc)note([$('notice').textContent,'The middle frequency is not known, so frequencies are shown from the middle of the recording.'].filter(Boolean).join('\n'))
+ if(c.note)note([$('notice').textContent,c.note].filter(Boolean).join('\n'))
+ src.names=c.names;src.when=over.when;src.late=over.late
+ if(d.length>(pair?2:1)&&ext!=='iqp')note('Several recordings chosen: showing '+f.name+'.')
+ await load(src,(ext==='iqp'?d:pair?[d.find(x=>!/-b\.[^.]+$/.test(x.name)),pair]:[f]).map(x=>x.name).join(' + '),g)
+}
+async function load(src,n,g=++gen){
+ if(!(src.n>256))throw Error('The recording is empty or too short.')
+ const L=name4(src,src.names),when=src.when||Date.now();for(const [i,a] of L.entries()){a.E=await envelope(a.src,pg('Reading'+(L.length>1?' '+a.label.split(' (')[0]:'')));if(g!==gen)return;a.k=i;a.name=n;a.now=true;a.when=when;a.late=!!src.late;a.clip=a.E.clip}
+ const q=await judge(L,null,g);if(!q)return
+ const before=watching&&A0()?.id;name=n;mrange=null;sigs=q
+ if(watching)for(const o of A)if(!L.some(a=>a.id===o.id)&&(o.id in SIX)&&L.some(a=>a.id in SIX))L.push({...o,now:false})
+ for(const a of L)if(a.now)a.shown=Date.now();A=L;const stay=A.findIndex(a=>a.id===before),b=stay>=0?stay:Math.max(0,chosen()?.best??0);cur=b;const a=A0();if(!watching)onNew()
+ if(!a.now){head();antennas();busy('');return}   // looking at an antenna that this recording does not have: leave its charts
+ S=a.src;E=a.E;M=a.M;V=[0,E.env.length*E.dt];mark=null;at=null;wf=null;spec=null;cards();table()
+ $('report').hidden=false;onShow();$('fc').value=+(S.fc/1e6).toFixed(3);$('fs').value=+(S.fs/1e6).toFixed(3);$('type').disabled=!S.raw;if(TYPES[S.type])$('type').value=S.type;$('fs').disabled=/^iqp|made/.test(S.type)
+ head();antennas();busy('')
+ const w=[],who=many()?a=>a.label.split(' (')[0]+': ':()=>'';for(const a of A)if(a.now&&a.clip>1e-4)w.push(who(a)+'The receiver was overloaded in '+(a.clip*100).toFixed(2)+' % of the samples. Strength and width are not reliable; move away or lower the gain.');if(S.phase)w.push('This recording keeps only the phase, so strength means nothing in it.')
+ if(w.length)note([$('notice').textContent,...w].filter(Boolean).join('\n'))
+ await view(g)
+}
+function head(){$('title').textContent=A0().name+(many()?' · '+A0().label:'');$('sub').textContent=tm(S.n/S.fs)+' long · sees '+mhz(S.fs)+' MHz at once'+(S.fc?' ('+mhz(S.fc-S.fs/2)+' to '+mhz(S.fc+S.fs/2)+' MHz)':'')+' · '+S.type+(S.miss?' · frames missing':'')+(A0().now?'':' · an earlier recording, '+ago(A0().when))}
+// measure every antenna of one recording, then set them side by side. Changes nothing until all is done
+async function judge(L,range,g){const o={join:Math.max(0,+$('join').value||0)*1e-6,...(range?{t0:range[0],t1:range[1]}:{})},R=[]
+ for(const a of L){const w=L.length>1?a.label.split(' (')[0]+', ':'';busy('Measuring '+w);await tick();R.push(await measure(a.src,a.E,o,t=>busy('Measuring '+w+t)));if(g!==gen)return null}
+ const q=L.length>1?await across(L.map((a,i)=>({src:a.src,E:a.E,M:R[i],clip:a.clip}))):[];if(g!==gen)return null
+ for(const s of q)s.fc=L[0].src.fc;L.forEach((a,i)=>{a.M=R[i];a.sigs=q});return q}
+async function remeasure(g=gen){const a=A0(),L=a.now?A.filter(x=>x.now):[a],q=await judge(L,mrange,g);if(!q)return;if(a.now)sigs=q;M=A0().M;cards();table();antennas();if(wf)draw();busy('')}
+function facts(g,src=S){const c=src.fc+g.band?.centre,p=!g.steady
+ return {freq:g.band?(src.fc?mhz(c):(c>=0?'+':'')+mhz(c))+' MHz':'–',width:g.band?mhz(g.band.width)+' MHz':'–',prf:p&&g.pri?(1/g.pri).toFixed(1)+' /s':'–',pri:p&&g.pri?tm(g.pri):'–',pw:p?tm(g.pw):'–'}}
+function cards(){
+ const R=$('sigs');R.textContent=''
+ if(M.none){R.innerHTML='<div class="card">No signal stands out from the noise'+(mrange?' in the part shown':'')+'.</div>';return}
+ for(const [i,g] of M.groups.entries()){
+  const f=facts(g),m=g.mod,d=document.createElement('div');d.className='sig'
+  const cell=(l,v,s)=>'<div><small>'+l+'</small><b>'+esc(v)+'</b><small>'+esc(s||'')+'</small></div>'
+  const p=!g.steady,cont='continuous, no pulses'
+  d.innerHTML='<div class="top"><span class="key" style="background:'+COL[i]+'"></span><strong>Signal '+(i+1)+'</strong><span class="dim">'+esc((p?g.n+(g.pw==null?' cut-off':'')+' pulse'+(g.n==1?'':'s'):cont)+(S.phase?'':' · '+dbs(g.level)+' dBFS'+((p?g.snr:M.snr)!=null?', '+(p?g.snr:M.snr).toFixed(0)+' dB over the noise':''))+(g.band?.edge?' · reaches the edge of the recording, so it may be wider':''))+'</span></div>'
+  +cell('Frequency',f.freq,'width '+f.width+(g.band?.w99?' (99 %)':''))
+  +cell('PRF',p?f.prf:'–',p?(g.pri?'pulses per second':'needs two whole pulses'):cont)
+  +cell('PRI',p?f.pri:'–',p?(g.type||'')+(g.missed?', '+g.missed+' missing':''):cont)
+  +cell('Pulse width',p?f.pw:'–',p?(g.duty?'on '+(g.duty*100).toFixed(0)+' % of the time':''):cont)
+  +cell('Modulation type',m.name,'best guess, '+m.sure+' confidence')
+  +cell(m.tu?'Carriers':m.sweep?'Sweep':'Why',m.tu?(m.spacing/1e3).toFixed(2)+' kHz apart':m.sweep?mhz(m.sweep)+' MHz':' ',m.tu?'about '+m.carriers+', symbol '+tm(m.ts):m.why)
+  if(m.why)d.title=m.why;R.append(d)}
+ if(M.multi){const p=document.createElement('p');p.className='dim';p.style.marginBottom='12px';p.textContent='Signals on '+M.pieces+' separate parts of the band were measured one by one.'+(M.cutShort?' Only the first 0.3 seconds were used; zoom in and press Measure for another part.':'')+(M.left?' '+M.left+' weaker parts were left out.':'');R.append(p)}
+ if(M.more){const p=document.createElement('p');p.className='dim';p.textContent='And '+M.more+' more kinds of pulse, only in the pulse list.';R.append(p)}
+}
+function table(){const L=M.pulses;$('ptitle').textContent=L.length?L.length+' pulses':'No pulses';$('ptable').innerHTML=L.length?'<table><tr><th>Start</th><th>Signal</th><th>Pulse width</th><th>Since the one before of this kind</th><th>Strength, dBFS</th></tr>'+L.slice(0,500).map((p,i)=>{const q=p.g>=0&&!p.cut?M.groups[p.g].p:null,k=q?q.indexOf(p):-1;return '<tr><td>'+tm(p.t0)+'</td><td>'+(p.g>=0&&p.g!=null?p.g+1:'–')+'</td><td>'+tm(p.pw)+(p.cut?' (cut off)':'')+'</td><td>'+(k>0?tm(p.t0-q[k-1].t0):'–')+'</td><td>'+dbs(p.level)+'</td></tr>'}).join('')+'</table>'+(L.length>500?'<p class="dim">The first 500 of '+L.length+'. Save the list for all.</p>':''):''}
+
+// ---------- the marker: one moment, one spectrum of its own
+async function setMark(t,quiet){if(!S)return false;const T=E.env.length*E.dt;if(!(t>=0&&t<=T)){return false}mark=t;$('mark').value=+(t*1e3).toFixed(4);$('slide').value=T?t/T*1e4:0
+ const my=setMark.n=(setMark.n||0)+1,g=gen,n=Math.min(+$('nfft').value,1<<Math.floor(Math.log2(Math.max(256,S.n)))),s=Math.round(Math.max(0,Math.min(S.n-n,t*S.fs-n/2)));draw();if(!quiet)onMove(t)
+ const p=await spectrum(S,[[s,s+n]],n,1);if(my!==setMark.n||g!==gen)return true;at=p;$('marktext').textContent=p?'strongest at '+mhz(S.fc+(p.indexOf(Math.max(...p))/n-.5)*S.fs)+' MHz, '+(n/S.fs*1e6).toFixed(1)+' µs around the marker':'samples are missing here';draw();return true}
+// ---------- charts
+const L=58,PR=8
+function ctx(id){const c=$(id),r=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);x.font='12px Segoe UI,system-ui,sans-serif';x.lineWidth=1;return {x,w,h}}
+const steps=(a,b,n)=>{const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r)*p,o=[];for(let v=Math.ceil(a/s)*s;v<=b+s*1e-6;v+=s)o.push(+v.toPrecision(12));return o}
+async function view(g=gen){ // waterfall and spectrum for what is shown
+ const my=view.n=(view.n||0)+1,ok=()=>g===gen&&my===view.n,n0=+$('nfft').value,[t0,t1]=V,a=t0*S.fs,b=t1*S.fs,W=Math.max(100,Math.min(1300,$('cw').clientWidth-L-PR)|0),col=(b-a)/W,nfft=Math.min(n0,1<<Math.floor(Math.log2(Math.max(256,S.n)))),R=Math.max(1,Math.min(col>nfft?4:1,4)),w=hann(nfft),K=w.reduce((s,v)=>s+v*v,0)*nfft
+ const D=new Float32Array(W*nfft).fill(NaN),on=new Float64Array(nfft),off=new Float64Array(nfft),mx=new Float64Array(nfft);let no=0,nq=0;const P=M.spans.map(s=>({t0:s[0],t1:s[1]}));let pi=0
+ for(let c=0;c<W;c++){
+  let k0=0;for(let r=0;r<R;r++){
+   const at=Math.max(0,Math.min(S.n-nfft,Math.round(a+(c+(r+.5)/R)*col-nfft/2))),x=await S.read(at,nfft);if(x.bad&&x.bad.includes(1))continue
+   const re=new Float64Array(nfft),im=new Float64Array(nfft);for(let i=0;i<nfft;i++){re[i]=x.re[i]*w[i];im[i]=x.im[i]*w[i]}fft(re,im);k0++
+   const ta=at/S.fs,tb=(at+nfft)/S.fs;while(pi<P.length&&P[pi].t1<=ta)pi++;while(pi>0&&P[pi-1].t1>ta)pi--;const hit=(pi<P.length&&P[pi].t0<tb),full=(pi<P.length&&P[pi].t0<=ta&&P[pi].t1>=tb)
+   if(full)no++;else if(!hit)nq++
+   for(let i=0;i<nfft;i++){const j=(i+nfft/2)%nfft,p=(re[i]*re[i]+im[i]*im[i])/K;D[c*nfft+j]=(k0>1?D[c*nfft+j]:0)+p;if(p>mx[j])mx[j]=p;if(full)on[j]+=p;else if(!hit)off[j]+=p}}
+  if(k0)for(let j=0;j<nfft;j++)D[c*nfft+j]/=k0
+  if(c%64===63){await tick();if(!ok())return}}
+ const all=[];for(let i=0;i<D.length;i+=Math.ceil(D.length/40000)|1)if(D[i]===D[i]&&D[i]>0)all.push(D[i])
+ const lo=DB(quant(all,.3)),hi=Math.max(lo+15,DB(quant(all,.998))),ramp=[[10,16,24],[14,61,126],[35,112,205],[81,156,237],[157,200,247],[240,247,255]]
+ const c=document.createElement('canvas'),H=Math.min(nfft,512),q=nfft/H;c.width=W;c.height=H;const x=c.getContext('2d'),I=x.createImageData(W,H)
+ for(let y=0;y<H;y++)for(let i=0;i<W;i++){let v=0;for(let k=0;k<q;k++)v=Math.max(v,D[i*nfft+nfft-1-(y*q+k)]);const o=(y*W+i)*4;if(D[i*nfft]!==D[i*nfft]){I.data.set([70,60,40,255],o);continue}const u=Math.max(0,Math.min(.9999,(DB(v)-lo)/(hi-lo)))*5,f=u|0,z=u-f;for(let k=0;k<3;k++)I.data[o+k]=ramp[f][k]*(1-z)+ramp[f+1][k]*z;I.data[o+3]=255}
+ x.putImageData(I,0,0);if(!ok())return;wf={c,t:[...V]};spec={on:no?on.map(v=>v/no):null,off:nq?off.map(v=>v/nq):null,mx,nfft};draw()
+}
+function xt(x,w){return V[0]+(x-L)/(w-L-PR)*(V[1]-V[0])}
+function draw(){if(!S||!M)return;level();fall();spect()}
+function taxis(x,w,h){const s=V[1]-V[0],u=s>=2?[1,'s']:s>=2e-3?[1e3,'ms']:[1e6,'µs'];x.textAlign='center';for(const v of steps(V[0]*u[0],V[1]*u[0],w/130)){const p=L+(v/u[0]-V[0])/s*(w-L-PR);x.fillStyle='#9daec4';if(p<w-24)x.fillText(v+' '+u[1],p,h-4);x.strokeStyle='#1c2836';x.beginPath();x.moveTo(p,4);x.lineTo(p,h-18);x.stroke()}}
+function level(){const {x,w,h}=ctx('cl'),H=h-20,W=w-L-PR,e=E.env,a=V[0]/E.dt,s=(V[1]-V[0])/E.dt/W,lo=[],hi=[];let mn=1e9,mx=-1e9
+ for(let i=0;i<W;i++){let p=Infinity,q=-Infinity;const u=Math.floor(a+i*s),v=Math.max(u+1,Math.floor(a+(i+1)*s));for(let k=u;k<v&&k<e.length;k++){const z=e[k];if(z<p)p=z;if(z>q)q=z}lo.push(q>=0?DB(p):NaN);hi.push(q>=0?DB(q):NaN);if(q>=0){mn=Math.min(mn,Math.max(DB(p),-120));mx=Math.max(mx,DB(q))}}
+ if(!(mx>mn))mx=mn+1;mn-=3;mx+=3;if(mx-mn<12)mn=mx-12;if(M.multi)mn-=(mx-mn)*.07*M.pieces;const Y=v=>4+(mx-v)/(mx-mn)*(H-4);taxis(x,w,h);x.textAlign='right';for(const v of steps(mn,mx,4)){x.fillStyle='#9daec4';x.fillText(v+' dB',L-6,Y(v)+4);x.strokeStyle='#1c2836';x.beginPath();x.moveTo(L,Y(v));x.lineTo(w-PR,Y(v));x.stroke()}
+ x.fillStyle='#8094ab';for(let i=0;i<W;i++)if(hi[i]===hi[i]){const t=Y(hi[i]);x.fillRect(L+i,t,1,Math.max(1.5,Y(Math.max(lo[i],mn))-t))}
+ for(const p of M.pulses){if(p.t1<V[0]||p.t0>V[1])continue;const row=M.multi?p.piece*7:0,A=L+Math.max(0,(p.t0-V[0])/(V[1]-V[0]))*W,B=L+Math.min(1,(p.t1-V[0])/(V[1]-V[0]))*W;x.fillStyle=p.g>=0&&p.g!=null?COL[p.g]:'#66788c';x.fillRect(A,H-5-row,Math.max(1.5,B-A-(B-A>6?2:0)),5);if(B-A>16&&p.g>=0&&!M.multi){x.textAlign='center';x.fillStyle='#edf3fc';x.fillText(p.g+1,(A+B)/2,H-9)}}
+ if(M.multi)for(const [i,g] of M.groups.entries())if(g.steady){const A=L+Math.max(0,(g.whole[0]-V[0])/(V[1]-V[0]))*W,B=L+Math.min(1,(g.whole[1]-V[0])/(V[1]-V[0]))*W;x.fillStyle=COL[i];if(B>A)x.fillRect(A,H-5-g.piece*7,B-A,5)}
+ if(M.thr&&isFinite(M.thr)){const y=Y(DB(M.thr));x.strokeStyle='#9daec4';x.setLineDash([4,4]);x.beginPath();x.moveTo(L,y);x.lineTo(w-PR,y);x.stroke();x.setLineDash([])}
+ cross(x,'t',w,H)}
+function fall(){const {x,w,h}=ctx('cw'),H=h-20,W=w-L-PR;taxis(x,w,h);if(wf&&wf.t[0]===V[0]&&wf.t[1]===V[1]){x.imageSmoothingEnabled=false;x.drawImage(wf.c,L,4,W,H-4)}else{x.fillStyle='#9daec4';x.textAlign='center';x.fillText('drawing…',w/2,h/2)}
+ const a=S.fc/1e6-S.fs/2e6,b=S.fc/1e6+S.fs/2e6;x.textAlign='right';x.fillStyle='#9daec4';for(const v of steps(a,b,6)){const y=4+(b-v)/(b-a)*(H-4);x.fillText(v,L-6,Math.min(H,Math.max(12,y+4)))}cross(x,'tf',w,H)}
+function spect(){const {x,w,h}=ctx('cs'),H=h-20,W=w-L-PR;if(!spec)return;const a=S.fc/1e6-S.fs/2e6,b=S.fc/1e6+S.fs/2e6,sets=[[spec.mx,'#e76624'],[spec.on,'#338ced'],[spec.off,'#00a888'],[mark==null?null:at,'#edf3fc']].filter(s=>s[0]);$('lq').hidden=!spec.off;$('lm').hidden=mark==null
+ let mn=1e9,mx=-1e9;for(const [s] of sets){const l=[...s].filter(v=>v>0).map(DB);mn=Math.min(mn,quant(l,.02));mx=Math.max(mx,...l)}if(!(mx>mn))return;mn-=4;mx+=4
+ const Y=v=>4+(mx-Math.max(mn,v))/(mx-mn)*(H-4),X=f=>L+(f-a)/(b-a)*W;x.textAlign='right';for(const v of steps(mn,mx,5)){x.fillStyle='#9daec4';x.fillText(v+' dB',L-6,Y(v)+4);x.strokeStyle='#1c2836';x.beginPath();x.moveTo(L,Y(v));x.lineTo(w-PR,Y(v));x.stroke()}
+ x.textAlign='center';for(const v of steps(a,b,w/110)){x.fillStyle='#9daec4';if(X(v)<w-30&&X(v)>L+10)x.fillText(v+(S.fc?'':' MHz'),X(v),h-4)}
+ if(!M.none)M.groups.forEach((g,i)=>{if(!g.band||(!g.steady&&!g.p.some(p=>p.t1>V[0]&&p.t0<V[1])))return;const A=X((S.fc+g.band.lo)/1e6),B=X((S.fc+g.band.hi)/1e6),y=8+i*7;x.fillStyle=COL[i];x.fillRect(A,y,Math.max(3,B-A),3);x.fillStyle='#edf3fc';x.textAlign='left';x.fillText(i+1,Math.min(w-20,B+5),y+6)})
+ for(const [s,c] of sets){x.strokeStyle=c;x.lineWidth=s===at?1:2;x.lineJoin='round';x.beginPath();const n=s.length,q=Math.max(1,n/W);for(let i=0;i<n;i+=q){let v=0,c=0;for(let k=Math.floor(i);k<Math.max(Math.floor(i)+1,i+q)&&k<n;k++){v=s===spec.mx?Math.max(v,s[k]):v+s[k];c++}if(s!==spec.mx)v/=c;const px=X(a+(i+.5)/n*(b-a));i?x.lineTo(px,Y(DB(v))):x.moveTo(px,Y(DB(v)))}x.stroke()}x.lineWidth=1;cross(x,'f',w,H)}
+function cross(x,k,w,H){if(k!=='f'&&mark!=null&&mark>=V[0]&&mark<=V[1]){const p=L+(mark-V[0])/(V[1]-V[0])*(w-L-PR);x.fillStyle='#edf3fc';x.fillRect(p-.75,4,1.5,H-4);x.beginPath();x.moveTo(p-6,2);x.lineTo(p+6,2);x.lineTo(p,11);x.fill()}if(!hover)return;x.strokeStyle='#edf3fc';x.globalAlpha=.6;x.beginPath();if(k!=='f'&&hover.t!=null){const p=L+(hover.t-V[0])/(V[1]-V[0])*(w-L-PR);x.moveTo(p,4);x.lineTo(p,H)}if(k==='f'&&hover.f!=null){const p=L+(hover.f/S.fs+.5)*(w-L-PR);x.moveTo(p,4);x.lineTo(p,H)}if(k==='tf'&&hover.f!=null){const y=4+(.5-hover.f/S.fs)*(H-4);x.moveTo(L,y);x.lineTo(w-PR,y)}x.stroke();x.globalAlpha=1}
+let drag=null
+for(const id of ['cl','cw','cs']){const c=$(id)
+ c.onpointermove=e=>{if(!S)return;const r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=r.width,H=r.height-20;hover={};if(id!=='cs')hover.t=Math.min(V[1],Math.max(V[0],xt(x,w)));if(id==='cw')hover.f=Math.max(-.5,Math.min(.5,.5-(y-4)/(H-4)))*S.fs;if(id==='cs')hover.f=Math.max(-.5,Math.min(.5,(x-L)/(w-L-PR)-.5))*S.fs
+  let t='';if(hover.t!=null){const v=E.env[Math.min(E.env.length-1,Math.floor(hover.t/E.dt))],on=M.pulses.filter(p=>p.t0<=hover.t&&p.t1>=hover.t&&(hover.f==null||!(p.g>=0)||(hover.f>=M.groups[p.g].band?.lo&&hover.f<=M.groups[p.g].band?.hi))),p=on.length===1?on[0]:null;t='time '+tm(hover.t)+'  strength '+(v===v?dbs(v)+' dBFS':'missing')+(p?'  pulse '+tm(p.pw)+(p.g>=0?' (signal '+(p.g+1)+')':''):'')}if(hover.f!=null)t+=(t?'  ':'')+'frequency '+mhz(S.fc+hover.f)+' MHz';if(id==='cs'&&spec){const i=Math.min(spec.nfft-1,Math.floor((hover.f/S.fs+.5)*spec.nfft));t+='  highest '+dbs(spec.mx[i])+(spec.on?'  average '+dbs(spec.on[i]):'')+(spec.off?'  between pulses '+dbs(spec.off[i]):'')}
+  if(drag&&drag.id===id&&Math.abs(x-drag.x)>4)t='from '+tm(Math.min(drag.t,hover.t))+', '+tm(Math.abs(hover.t-drag.t))+' long'
+  $('read').textContent=t;draw();if(drag&&drag.id===id){const q=c.getContext('2d');q.fillStyle='#edf3fc30';q.fillRect(Math.min(x,drag.x),4,Math.abs(x-drag.x),H-4)}}
+ c.onpointerleave=()=>{hover=null;draw()}
+ if(id!=='cs'){c.onpointerdown=e=>{if(!S)return;const x=e.clientX-c.getBoundingClientRect().left;drag={id,x,t:xt(x,c.clientWidth)};c.setPointerCapture(e.pointerId)}
+  c.onpointerup=e=>{if(!drag)return;const x=e.clientX-c.getBoundingClientRect().left,d=drag;drag=null;if(Math.abs(x-d.x)>4)go(Math.min(d.t,xt(x,c.clientWidth)),Math.max(d.t,xt(x,c.clientWidth)));else setMark(Math.max(V[0],Math.min(V[1],d.t)))};c.onpointercancel=()=>{drag=null;draw()};c.ondblclick=()=>go(0,1e9)}}
+function go(a,b){const T=E.env.length*E.dt,min=Math.min(T,256/S.fs);let s=Math.max(min,Math.min(T,b-a));a=Math.max(0,Math.min(T-s,a));V=[a,a+s];draw();view()}
+const zoom=k=>{const m=(V[0]+V[1])/2,s=(V[1]-V[0])*k/2;go(m-s,m+s)}
+$('all').onclick=()=>go(0,1e9);$('in').onclick=()=>zoom(.5);$('out').onclick=()=>zoom(2);$('left').onclick=()=>{const s=(V[1]-V[0])/2;go(V[0]-s,V[1]-s)};$('right').onclick=()=>{const s=(V[1]-V[0])/2;go(V[0]+s,V[1]+s)}
+const safe=f=>async(...a)=>{try{await f(...a)}catch(e){busy('');note(e.message);console.error(e)}}
+$('meas').onclick=safe(async()=>{const T=E.env.length*E.dt;mrange=V[0]>0||V[1]<T?[...V]:null;await remeasure();await view()});$('join').onchange=safe(async()=>{if(S){await remeasure();await view()}});$('nfft').onchange=()=>{if(S){view();if(mark!=null)setMark(mark,true)}}
+$('mark').onchange=()=>setMark(+$('mark').value/1e3);$('slide').oninput=()=>E&&setMark(+$('slide').value/1e4*E.env.length*E.dt)
+const nudge=k=>{const n=+$('nfft').value/S.fs;setMark(Math.max(0,Math.min(E.env.length*E.dt,(mark??V[0])+k*n)))};$('mprev').onclick=()=>S&&nudge(-1);$('mnext').onclick=()=>S&&nudge(1)
+$('apply').onclick=safe(async()=>{const fc=+$('fc').value*1e6,fs=+$('fs').value*1e6;if(!(fs>0))throw Error('Give a sample rate above zero.');if(!files.length){for(const a of A)a.src.fc=fc;for(const s of sigs)s.fc=fc;head();cards();antennas();draw();return}await open(files,{fc,fs,type:$('type').value});})
+const demoLoad=safe(async()=>{stop();files=[];note('');busy('Making the demo');await tick();await load(demo(),'Demo: a made-up signal, not a real one')})
+let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(S){draw();view()}},200)})
+
+// ---------- live: a folder that a recorder keeps filling with short recordings
+function stop(){watching=false;if(many())antennas();$('live').textContent='Watch live folder'}
+$('live').onclick=safe(async()=>{if(watching){stop();return}if(!window.showDirectoryPicker)throw Error('This browser cannot watch a folder. Use Edge or Chrome on a computer.')
+ let dir;try{dir=await showDirectoryPicker({mode:'read'})}catch(e){if(e.name==='AbortError')return;throw e}
+ watching=true;seen=[];A=[];cur=0;sigs=[];pick=null;$('live').textContent='Stop watching';busy('Waiting for the first recording…');watch(dir)})
+async function watch(dir){let done='';while(watching){try{
+  let best=null;for await(const [n,h] of dir.entries())if(h.kind==='file'&&/\.json$/i.test(n)){const f=await h.getFile();if(!best||f.lastModified>best.m)best={n,m:f.lastModified,f}}
+  const key=best&&best.n+best.m;if(best&&key!==done){done=key;const stem=best.n.replace(/\.json$/i,''),L=[];for(const e of ['.iqp','.cs16','-b.cs16'])try{const f=await(await dir.getFileHandle(stem+e)).getFile();L.push(f.size<67108864?new File([await f.arrayBuffer()],f.name):f)}catch(e){if(e.name!=='NotFoundError')throw e}
+   if(!L.length)throw Error('no .iqp or .cs16 beside '+best.n);await open(L[0].name.endsWith('.iqp')?[L[0],best.f]:[...L,best.f],{when:best.m,late:Date.now()-best.m>10000});if(!watching)break;remember()}
+ }catch(e){if(!/NotFound|NotReadable/.test(e.name))note('Live: '+e.message)}await new Promise(r=>setTimeout(r,300))}}
+function remember(){const now=new Set,L=many()?sigs.map(s=>({g:s.g,fc:s.fc,ant:s.best>=0?A.find(a=>a.now&&a.k===s.best)?.label.split(' (')[0]:null})):M.none?[]:M.groups.map(g=>({g,fc:S.fc}));for(const {g,fc,ant} of L){if(!g.band)continue;const c=fc+g.band.centre,o=seen.find(o=>Math.abs(o.c-c)<Math.max(1e6,g.band.width*.15)&&Math.abs(o.w-g.band.width)<.3*o.w+2e5&&o.mod===g.mod.name);if(o){if(!now.has(o))o.n++;now.add(o);o.last=new Date;if(g.level>o.level){o.level=g.level;o.g=g;o.ant=ant}}else{const q={c,w:g.band.width,mod:g.mod.name,g,ant,level:g.level,n:1,first:new Date,last:new Date};seen.push(q);now.add(q)}}
+ seen.sort((a,b)=>b.level-a.level);$('seenbox').hidden=!seen.length;$('seenbox').open=true;const by=seen.some(o=>o.ant);$('seen').innerHTML='<table><tr><th>Frequency</th><th>Width</th><th>Modulation (guess)</th><th>PRF</th><th>PRI</th><th>Pulse width</th><th>Strongest, dBFS</th>'+(by?'<th>On antenna</th>':'')+'<th>Times seen</th><th>Last</th></tr>'+seen.slice(0,60).map(o=>'<tr><td>'+mhz(o.c)+' MHz</td><td>'+mhz(o.w)+' MHz</td><td>'+esc(o.mod)+'</td><td>'+(o.g.pri?(1/o.g.pri).toFixed(1)+' /s':'–')+'</td><td>'+(o.g.pri?tm(o.g.pri):'–')+'</td><td>'+(o.g.pw?tm(o.g.pw):'–')+'</td><td>'+dbs(o.level)+'</td>'+(by?'<td>'+esc(o.ant||'–')+'</td>':'')+'<td>'+o.n+'</td><td>'+o.last.toLocaleTimeString()+'</td></tr>').join('')+'</table>'}
+
+// ---------- saving
+function save(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const base=()=>A0().name.split(' + ')[0].replace(/^Demo.*/,'demo').replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_')+(many()?'_'+A0().id.replace(/[^\w.-]+/g,'_'):'')
+$('csv').onclick=()=>save(new Blob(['start_us,width_us,signal,whole,level_dbfs\n'+M.pulses.map(p=>[(p.t0*1e6).toFixed(1),(p.pw*1e6).toFixed(1),p.g>=0?p.g+1:'',p.cut?0:1,dbs(p.level)].join()).join('\n')+'\n']),base()+'_pulses.csv')
+function tgbbText(){ // format tgbb-0.2, one step every 20 ms (1 ms for short recordings)
+ const T=E.env.length*E.dt,st=T>2?20:1,q=s=>/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s,o=['t_ms,kind,name,value,unit,status,source,age_ms'],r=(t,k,n,v,u='',s='recorder',a='')=>o.push([t,k,n,q(String(v)),u,'ok',s,a].join())
+ for(const [k,v] of [['schema','tgbb-0.2'],['session',[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('')],['model','radio recording'],['firmware','unknown'],['recorder','black-hole-analyzer-0.4'],['time_base','recording_start']])r(0,'meta',k,v)
+ r(0,'event','start','recording');const m=(n,v,u)=>r(0,'metric',n,v,u,'pc_adapter',0)
+ if(!M.none)M.groups.forEach((g,i)=>{const p='air'+(i+1)+'_';if(g.band){m(p+'centre',((S.fc+g.band.centre)/1e6).toFixed(3),'MHz');m(p+'width',(g.band.width/1e6).toFixed(3),'MHz')}if(g.pri){m(p+'pri',(g.pri*1e3).toFixed(4),'ms');m(p+'prf',(1/g.pri).toFixed(2),'Hz')}if(g.pw)m(p+'pulse_width',(g.pw*1e3).toFixed(4),'ms');m(p+'modulation_guess',g.mod.name+' ('+g.mod.sure+')','')})
+ if(many()){r(0,'meta','antenna',A0().label);const s=chosen();if(s)A.filter(a=>a.now).forEach(a=>{const v=got(a,s),p='ant_'+a.id.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'_';if(v&&v.snr>1){m(p+'level',dbs(v.level),'dBFS');m(p+'over_noise',v.snr.toFixed(1),'dB')}})}
+ const K=Math.round(st/1e3/E.dt);for(let i=0;(i+1)*K<=E.env.length;i++){let s=0,c=0;for(let k=i*K;k<(i+1)*K;k++)if(E.env[k]===E.env[k]){s+=E.env[k];c++}const t=(i+1)*st;if(c&&!S.phase)r(t,'metric','air_level',dbs(s/c),'dBFS','pc_adapter',0)
+  if(M.pulses.length){const a=i*st/1e3,b=(i+1)*st/1e3;let on=0;for(const p of M.spans){if(p[0]>b)break;on+=Math.max(0,Math.min(b,p[1])-Math.max(a,p[0]))}r(t,'metric','air_busy',(on/(b-a)*100).toFixed(0),'%','pc_adapter',0)}}
+ r(Math.ceil(T*1e3/st-1e-3)*st,'event','stop','end of recording');return o.join('\n')+'\n'}
+$('tgbb').onclick=()=>save(new Blob([tgbbText()]),base()+'_for_analyzer.csv')
+$('fftcsv').onclick=()=>{if(!spec)return;const n=spec.nfft,same=at&&at.length===n,q=v=>v==null?'':DB(v).toFixed(2);save(new Blob([(S.fc?'frequency':'offset_from_middle')+'_MHz,highest_dB,average_on_dB,between_pulses_dB,at_marker_dB\n'+Array.from({length:n},(_,i)=>[((S.fc+((i+.5)/n-.5)*S.fs)/1e6).toFixed(6),q(spec.mx[i]),q(spec.on?.[i]),q(spec.off?.[i]),same&&mark!=null?q(at[i]):''].join()).join('\n')+'\n']),base()+'_spectrum.csv')}
+$('png').onclick=()=>{hover=null;draw();const W=1400,q=['cl','cw','cs'].map($),k=W/q[0].width,rows=M.none?['No signal stands out from the noise.']:M.groups.map((g,i)=>{const f=facts(g);return (i+1)+':  '+f.freq+'   width '+f.width+(g.steady?'   continuous':'   PRF '+f.prf+'   PRI '+f.pri+'   pulse '+f.pw)+'   '+g.mod.name+' ('+g.mod.sure+' confidence)'})
+ const c=document.createElement('canvas');c.width=W;c.height=70+rows.length*26+q.reduce((s,v)=>s+v.height*k+34,0)+10;const x=c.getContext('2d');x.fillStyle='#0a1018';x.fillRect(0,0,W,c.height);x.fillStyle='#edf3fc';x.font='600 22px Segoe UI,sans-serif';x.fillText($('title').textContent,16,34);let y=66;rows.forEach((r,i)=>{x.fillStyle=COL[i];x.fillRect(16,y-12,12,12);x.fillStyle='#edf3fc';x.font='17px Segoe UI,sans-serif';x.fillText(r,38,y);y+=26});q.forEach((v,i)=>{x.fillStyle='#9daec4';x.font='15px Segoe UI,sans-serif';x.fillText(['Strength over time','Frequency over time','Spectrum: orange highest, blue average, green between pulses'][i],16,y+16);x.drawImage(v,0,y+24,W,v.height*k);y+=v.height*k+34});c.toBlob(b=>save(b,base()+'_spectrum.png'))}
+return {open:safe(async f=>{stop();await open(f)}),demo:demoLoad,stop,mark:t=>setMark(t,true),hooks:h=>({onNew,onShow,onMove}=h),get has(){return !!S},get length(){return E?E.env.length*E.dt:0},redraw:()=>{if(S){draw();view()}},get test(){return {get M(){return M},get wf(){return wf},get V(){return V},get S(){return S},get mark(){return mark},get at(){return at},get A(){return A},get cur(){return cur},get sigs(){return sigs},show}}}
+})()
+// One set of files, one clock. Moving in one part moves the others; idea and rules from ChatGPT's 0.2
+const byId=id=>document.getElementById(id),movie=byId('movie');let movieURL='',seeking=false
+const kinds={film:/\.(mp4|mov|m4v|webm|mkv|avi|ts)$/i,log:/\.csv$/i}
+function layout(){const r=Radio.has,t=Tele.has,f=!!movieURL,n=r+t+f;byId('intro').hidden=n>0;byId('work').hidden=!n;byId('side').hidden=!(f||n>1);byId('film').hidden=!f;byId('work').classList.toggle('film',f)
+ byId('linkbox').hidden=n<2;byId('lv').hidden=!f;byId('lr').hidden=!r;byId('zero').textContent=t?'Seconds after the first line of the goggles log. If the video began 2 seconds before the log, enter -2. Check with something you can see in both.':'Seconds on a shared clock that you choose. Check with something you can see in both.'}
+function relayout(){const before=byId('work').className;layout();if(before!==byId('work').className){Tele.paint();Radio.redraw()}}
+async function take(list){list=[...list];if(!list.length)return
+ const film=list.filter(f=>kinds.film.test(f.name)||/^video\//.test(f.type)),log=list.filter(f=>kinds.log.test(f.name)),rest=list.filter(f=>!film.includes(f)&&!log.includes(f))
+ if(film.length){openFilm(film[0]);if(film.length>1)byId('sync').textContent='Showing the first video only.'}
+ if(log.length)await Tele.load(log)
+ if(rest.length)await Radio.open(rest)
+ relayout()}
+function openFilm(f){if(movieURL)URL.revokeObjectURL(movieURL);unlink();byId('videoZero').value=0;byId('filmname').textContent=f.name;movie.src=movieURL=URL.createObjectURL(f);relayout()}
+function unlink(){byId('linked').checked=false;byId('sync').textContent=''}
+// t: seconds on the shared clock; from: the part that moved
+function follow(t,from){if(!byId('linked').checked)return;const w=[]
+ if(Tele.has&&from!=='log'&&!Tele.show(t))w.push('outside the log shown')
+ if(movieURL&&from!=='film'){const p=t-(+byId('videoZero').value||0);if(p>=0&&p<movie.duration){movie.pause();if(Math.abs(movie.currentTime-p)>1e-4){seeking=true;movie.currentTime=p}}else w.push('outside the video')}
+ if(Radio.has&&from!=='radio'){const p=t-(+byId('iqZero').value||0);if(p>=0&&p<=Radio.length)Radio.mark(p);else w.push('outside the radio recording')}
+ byId('sync').textContent=w.length?'This moment is '+w.join(' and ')+'. That part stays where it was.':''}
+Tele.hooks({onNew:unlink,onShow:relayout,onMove:t=>follow(t,'log')})
+Radio.hooks({onNew:unlink,onShow:relayout,onMove:t=>follow(t+(+byId('iqZero').value||0),'radio')})
+const filmClock=()=>movie.currentTime+(+byId('videoZero').value||0)
+movie.ontimeupdate=()=>{if(!movie.paused)follow(filmClock(),'film')}
+movie.onseeked=()=>{if(seeking){seeking=false;return}if(movie.paused)follow(filmClock(),'film')}
+movie.onerror=()=>{if(movieURL)byId('filmname').textContent='This browser cannot play that video. Try an H.264 .mp4.'}
+byId('filmoff').onclick=()=>{movie.pause();unlink();URL.revokeObjectURL(movieURL);movieURL='';movie.removeAttribute('src');movie.load();relayout()}
+byId('linked').onchange=()=>{byId('sync').textContent='';if(movieURL)follow(filmClock(),'film')}
+byId('open').onclick=byId('open2').onclick=()=>byId('pick').click();byId('pick').onchange=e=>{const f=[...e.target.files];e.target.value='';take(f)}
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();take(e.dataTransfer.files)})
+byId('demo').onclick=async()=>{Tele.demo();await Radio.demo();byId('iqZero').value=100;byId('linked').checked=true;relayout();Radio.mark(.0107);follow(100.0107,'radio')}
+
+</script></html>

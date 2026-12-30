@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Goggles input analyzer</title>
+<meta name="claude:search" content="A tool for people who fit external antennas to DJI Goggles 3, N3 or Goggles 2. Load a radio log from before and after the change and it shows how many dB each antenna input gained or lost, with a connector map, a test method and the limits. Also: antenna tester, SMA mod checker, before and after comparison.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Goggles Input Analyzer 0.1, 2026-12-30. MIT licence. Files you open stay on your device. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--ink:light-dark(#14161a,#eef0f2);--dim:light-dark(#575d66,#a4abb5);--line:light-dark(#d5d8dc,#363b42);--soft:light-dark(#f0f1f2,#1f2227);--act:light-dark(#b8400a,#ff8a4c);--up:light-dark(#257de0,#338ced);--down:light-dark(#dc3c3d,#eb6263);
+--c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#f2a600,#d28e05);--gold:#e3b15a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Segoe UI',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.6vw,46px);line-height:1.05;font-weight:600}h2{font-size:26px;line-height:1.15;font-weight:600;margin-bottom:10px}h3{font-size:17px;font-weight:600}
+p,li{max-width:70ch}small,.dim{color:var(--dim)}small{font-size:14px}a{color:var(--act)}
+button,select,input{font:inherit;color:inherit}button,select,input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 14px}select{width:100%}button{cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+/* the board */
+#top{background:#111315;color:#f1efe9;--act:#ff8a4c;--dim:#b5b3ab;--line:#44464a}
+#top .head{display:flex;justify-content:space-between;align-items:end;gap:18px 32px;flex-wrap:wrap}#top .head p{margin-top:8px;color:var(--dim)}
+#pick3{display:flex;border:1px solid #6a6c70;border-radius:8px;overflow:hidden}#pick3 button{border:0;border-radius:0;background:none;color:inherit;padding:8px 18px}#pick3 [aria-pressed=true]{background:#f1efe9;color:#111315}
+#board{margin-top:clamp(20px,3vw,36px)}#ask{font-size:18px;font-weight:600}
+#con{display:grid;gap:10px 4px;margin-top:14px}
+.c{display:grid;justify-items:center;align-content:start;gap:6px;background:none;border:0;padding:6px 0 10px;color:inherit;text-align:center;font-weight:500;line-height:1.2;font-size:14px;min-height:122px}
+.c i{width:clamp(28px,6vw,54px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#241a09 0 10%,#ffe2a4 11% 19%,#7a5820 20% 33%,#f4cd82 34% 52%,#a87a2e 53% 72%,#5b4218 73%);box-shadow:0 3px 0 #000}
+.c b{font-size:clamp(13px,2.6vw,18px);font-weight:700}.c span{color:var(--dim);font-size:13px}.c[aria-pressed=true]{background:#ff6a1f;border-radius:8px;color:#111315}.c[aria-pressed=true] span{color:#111315}.c.off{opacity:.55}
+.r{border-top:3px solid var(--gold);padding:8px 2px;text-align:center;font-size:14px;line-height:1.3}.r b{display:block}.r span{color:var(--dim);font-size:13px}.r.gone{border-color:transparent}
+@media(max-width:480px){#con.many .r span{display:none}.c{min-height:136px}}
+#board .note{margin-top:14px;color:var(--dim);font-size:15px}
+/* compare */
+#cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:28px 48px}@media(max-width:820px){#cmp{grid-template-columns:minmax(0,1fr)}}
+#load{display:grid;gap:14px;align-content:start}label{display:grid;gap:4px;font-weight:600}.file{border:2px dashed var(--dim);border-radius:8px;padding:16px;cursor:pointer;text-align:center}.file.over{border-color:var(--act)}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:3px solid var(--act);outline-offset:2px}
+.file span{font-weight:400;color:var(--dim)}#err{color:var(--down);font-weight:600}
+#say{font-size:clamp(21px,2.6vw,28px);line-height:1.2;font-weight:600;max-width:34ch}#demo{display:block;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:minmax(104px,1.1fr) minmax(0,2fr) 96px;gap:4px 14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.bar small{display:block;line-height:1.25}
+.trk{position:relative;height:26px;background:linear-gradient(var(--dim),var(--dim)) 50% 0/1px 100% no-repeat}.trk i{position:absolute;top:5px;height:16px;border-radius:4px}.trk u{position:absolute;top:12px;height:2px;background:var(--ink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;line-height:1.15}.bar .v small{font-weight:400}
+.warn{border-left:0;background:var(--soft);border-radius:8px;padding:12px 16px;margin-top:14px;list-style:none}.warn li+li{margin-top:8px}ul.warn{padding-left:16px}
+#time{margin-top:30px}#time svg{width:100%;height:230px;display:block;touch-action:pan-y}#time text{fill:var(--dim);font-size:13px}.leg{display:flex;gap:4px 18px;flex-wrap:wrap;margin:8px 0}.leg i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+#read{min-height:26px;font-variant-numeric:tabular-nums}
+/* hand readings */
+#hand table{border-collapse:collapse;width:100%;max-width:560px}#hand td,#hand th{padding:5px 8px 5px 0;text-align:left}#hand input{width:100%}
+.soft{background:var(--soft)}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 48px}ol,ul{padding-left:22px;margin:8px 0 0}li+li{margin-top:7px}
+pre{background:#111315;color:#f1efe9;border-radius:8px;padding:13px 15px;overflow-x:auto;font-size:14px;margin:10px 0}code{font-family:Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
+</style></head><body>
+<section class="band" id="top"><div class="head"><div><h1>Goggles input analyzer</h1><p>Did your new antenna help? Compare each antenna input before and after.</p></div><div id="pick3" role="group" aria-label="Which goggles"></div></div>
+<div id="board"><p id="ask"></p><div id="con"></div><p class="note" id="mapnote"></p></div></section>
+
+<section class="band" id="logs"><div id="cmp">
+<div id="load"><h2>Your recordings</h2>
+<label class="file" id="drop">Open log files<span id="kinds"></span><input type="file" id="files" multiple></label><p id="err" role="alert" hidden></p>
+<label>Before<select id="before"></select></label><label>After<select id="after"></select></label>
+<div id="sides"></div><small>Files stay on your device. Nothing is sent.</small></div>
+<div><small id="demo"></small><p id="say" aria-live="polite"></p><div id="bars" style="margin-top:16px"></div><ul class="warn" id="warn"></ul>
+<div id="time"><h3>Strength over time</h3><div class="leg" id="leg"></div><svg id="plot" role="img" aria-label="Strength of each receiver over time, before and after"></svg><p id="read" class="dim"></p></div></div></div></section>
+
+<section class="band" id="hand"><div><h2 id="hh"></h2><p id="hp"></p>
+<div class="two" style="margin-top:16px"><table><thead><tr><th>Spot</th><th>Before, Mbps</th><th>After, Mbps</th></tr></thead><tbody id="spots"></tbody></table><div><p id="hsay" style="font-size:21px;font-weight:600;line-height:1.25" aria-live="polite"></p><p class="dim" style="margin-top:10px">Pick spots where the picture bitrate is clearly below its maximum. At the maximum a better antenna can't show.</p></div></div></div></section>
+
+<section class="band soft"><div class="two"><div><h2>Record it</h2><div id="how"></div></div><div><h2>Make it a fair test</h2><ol>
+<li>Put the transmitter on a stand 10 to 30 m away, in the open, not moving. Keep it cooled.</li>
+<li>Put the goggles on a stand too, not on your head. Mark the spot and direction with tape. A hand or head can change the signal more than an antenna does.</li>
+<li>Record "before" for 4 minutes: 1 minute facing the transmitter, then a quarter turn each minute.</li>
+<li>Change one antenna only. Leave the others alone, because they are the measuring stick.</li>
+<li>Record "after" with the same spots, turns, channel and transmitter power.</li>
+<li>Repeat "before" once at the end. If the two "before" recordings differ, trust no difference smaller than that.</li></ol></div></div></section>
+
+<section class="band"><div class="two"><div><h2>Before you power on</h2><ul id="safe"></ul></div><div><h2>What the numbers can't tell you</h2><ul id="limits"></ul></div></div>
+<p style="margin-top:28px"><small id="src"></small></p></section>
+<script>/*CORE*/</script>
+<script>{
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sg = (x, n = 1) => (x > 0 ? '+' : x < 0 ? '\u2212' : '') + Math.abs(x).toFixed(n)
+const L = (u, t) => `<a href="${u}">${t}</a>`
+const AN = 'https://github.com/tinkerglass-org/tinkerglass-mod-analog', FP = 'https://github.com/bkleiner/tinkerglass-mod-fpvos/pull/18', OD = 'https://github.com/LAP87/OpenDJI/blob/main/findings/sdr/antenna-paths-and-combos.md'
+// rx: number of the receiver in the logs. col: where it sits in the row of connectors
+const G = {
+  g3: { name: 'Goggles 3', ask: 'Tap the connectors you moved to an external antenna',
+    con: [['', 'WIFI', 'not video'], ['', 'GNSS', 'GPS'], ['a0', 'ANT0', 'fold-out, left'], ['a2', 'ANT2', 'inside, left'], ['a4', 'ANT4', 'fixed'], ['a5', 'ANT5', 'fixed'], ['a3', 'ANT3', 'inside, right'], ['a1', 'ANT1', 'fold-out, right']],
+    rec: [[2, '', '', 0], [2, 'Left receiver', 'uses one of the two', 1], [1, 'Fixed A', 'receive only', 1], [1, 'Fixed B', 'receive only', 1], [2, 'Right receiver', 'uses one of the two', 1]],
+    rx: { a0: 2, a2: 2, a4: 0, a5: 1, a3: 3, a1: 3 }, label: ['Fixed A (ANT4)', 'Fixed B (ANT5)', 'Left receiver', 'Right receiver'], order: [2, 0, 1, 3],
+    note: `Connectors in the order printed on the board. Six antennas share four receivers. Projects agree which ones share a receiver, but not where ANT2 to ANT5 sit: the ${L(AN, 'Analog mod')} puts the switched inside pair in the headband and the fixed pair in the middle, ${L(FP, 'fpvOS')} says the reverse. Follow the cable before you cut. Left and right are joined from both projects, not checked on a board.` },
+  n3: { name: 'Goggles N3', ask: 'Tap the antennas you replaced',
+    con: [['b3', 'Left', 'outside'], ['b1', 'Left', 'inside'], ['b0', 'Right', 'inside'], ['b2', 'Right', 'outside']], rec: [1, 1, 1, 1].map((n, i) => [n, 'Receiver ' + [3, 1, 0, 2][i], '', 1]),
+    rx: { b3: 3, b1: 1, b0: 0, b2: 2 }, label: ['Right inside', 'Left inside', 'Right outside', 'Left outside'], order: [3, 1, 0, 2],
+    note: `Four antennas, one receiver each. Which is which was found by covering them by hand (${L(AN, 'Analog mod')}). DJI's own video was seen using only two of the four (${L(OD, 'OpenDJI')}), the outside pair by the same numbering. So with DJI video, better inside antennas may do nothing.` },
+  g2: { name: 'Goggles 2', ask: 'Two antennas outside, two inside',
+    con: [['', 'Left', 'outside, MCX'], ['', 'Left', 'inside'], ['', 'Right', 'inside'], ['', 'Right', 'outside, MCX']], rec: [[1, 'Sends', 'and receives', 1], [1, 'Receives', '', 1], [1, 'Receives', '', 1], [1, 'Sends', 'and receives', 1]], rx: {},
+    note: `The outside pair plugs into MCX sockets, no opening needed. The inside pair needs the goggles taken apart. That left and right carry one inside antenna each is our assumption. Sources: ${L('https://www.heliguy.com/blogs/knowledge-base/what-kind-of-antenna-technology-does-dji-goggles-2-use', 'heliguy')}, ${L('https://oscarliang.com/truerc-x-air-mkii-antennas-dji-goggles-2/', 'Oscar Liang')}.` } }
+
+// Made-up example in the mod's own line format
+const demoLog = g => { let s = 11, o = ''; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647 - .5
+  const run = (clock, lev) => { for (let k = 1; k <= 24; k++) { const turn = [[0, 0, 0, 0], [-2, 1, 3, -5], [-1, -2, -3, -2], [1, -2, -5, 3]][Math.floor((k - 1) / 6)], p = lev.map((x, i) => 10 ** ((x + turn[i] + rnd() * .8) / 10)), t = p.reduce((a, b) => a + b), sh = p.map(x => (x * 100 / t).toFixed(0)), m = clock + Math.floor(k / 6)
+    o += `2026-12-30 14:${String(m).padStart(2, '0')}:${String(k % 6 * 10).padStart(2, '0')} t=${k * 10} 5806 MHz bw=20 fields/s=59.9 synced=100% noise=0.4% weak=0 signal_db=${-44 + Math.round(rnd() * 2)} gain=12 | lost: decoder 0.00% ring 0.00% pauses 0 (0 ms) | gain changes 1, restarts 0 | hook 9.1 cycles/sample, usb 3.0 | pairs 100%${g === 'n3' ? ' | cp 51.0 at most, align 0, gain set again 0' : ''} | antennas ${sh.join('/')} %${g === 'g3' ? ' | headband 0/0 %, 60 looks/s, 0 changes, +0.0 dB' : ''}\n` } }
+  run(5, [-3, -4, 0, -1]); run(20, g === 'g3' ? [-3, -4, 4, -1] : [-3, -4, 0, 3]); return o }
+
+let g = 'g3', demo = true, runs = [], ch = {}, want = ['fold', 'fold'], seen = 0
+const store = { get(k) { try { return localStorage.getItem('gia-' + k) } catch { return null } }, set(k, v) { try { localStorage.setItem('gia-' + k, v) } catch { } } }
+const setDemo = () => { demo = true; runs = g === 'g2' ? [] : Core.radioLog(demoLog(g), 'made-up example'); ch = g === 'g3' ? { a0: 1 } : { b3: 1 } }
+
+function drawBoard() {
+  const o = G[g]; $('pick3').innerHTML = Object.entries(G).map(([k, v]) => `<button id="is-${k}" data-g="${k}" aria-pressed="${k === g}">${{ g3: 'G3', n3: 'N3', g2: 'G2' }[k]}</button>`).join('')
+  $('ask').textContent = o.ask; $('con').className = g === 'g3' ? 'many' : ''; $('con').style.gridTemplateColumns = `repeat(${o.con.length},minmax(0,1fr))`
+  $('con').innerHTML = o.con.map(([id, a, b]) => `<${id ? `button id="con-${id}" data-c="${id}" aria-pressed="${!!ch[id]}"` : 'div'} class="c${id || g === 'g2' ? '' : ' off'}"><i></i><b>${a}</b><span>${b}</span></${id ? 'button' : 'div'}>`).join('') + o.rec.map(([n, a, b, on]) => `<div class="r${on ? '' : ' gone'}" style="grid-column:span ${n}"><b>${a}</b><span>${b}</span></div>`).join('')
+  $('mapnote').innerHTML = o.note; $('logs').hidden = g === 'g2'
+  $('kinds').innerHTML = (g === 'g3' ? 'radio.log from the Analog mod, a DJI S2Whole log, or a Black Hole Recorder file' : 'radio.log from the Analog mod, or a DJI S2Whole log')
+  $('hh').textContent = g === 'g2' ? 'Compare by picture bitrate' : 'No log? Compare by picture bitrate'
+  $('hp').textContent = g === 'g2' ? 'We found no log or public mod that shows each Goggles 2 antenna on its own. So this compares the goggles as a whole: same drone, same spots, old antennas, then new ones. Read the Mbps off the screen.' : 'This works with normal DJI video and no mod, but only for the goggles as a whole. Same drone, same spots, old antennas, then new ones. Read the Mbps off the screen.'
+  const get = `<p>Install the ${L(AN, 'Analog mod')} through Tinkerglass (${g === 'g3' ? 'firmware 01.00.1600' : 'firmware 01.00.0900 only'}). Read its warnings first; Tinkerglass now installs permanently. You also need an analog 5.8 GHz video transmitter.</p><ol><li>In the mod's settings choose <b>antennas: All four</b>.</li>${g === 'g3' ? '<li>Turn <b>sync_flywheel off</b> for the test. By the mod\'s notes it then stays on the fold-outs and doesn\'t switch to the headband by itself. Turn it back on to fly.</li>' : ''}<li>Tune to your channel and wait for the picture. The mod adds a line to its log every 10 seconds.</li><li>For the second recording leave Analog and open it again. That starts a new recording in the same file.</li><li>With developer USB access (ADB) on, copy the file to a computer:</li></ol><pre><code>adb pull /data/tinkerglass/data/analog/radio.log</code></pre>`
+  $('how').innerHTML = g === 'g2' ? '<ol><li>Show the video bitrate on the goggles\' screen.</li><li>Pick 5 spots or more, for example behind a tree, at different distances and directions. Props off and drone on the ground works.</li><li>Wait 20 seconds at each spot and note the middle value.</li><li>Change the antennas and visit the same spots again.</li></ol>' : get + '<h3 style="margin-top:18px">With DJI video, no mod in use</h3><p>DJI\'s own S2Whole radio log holds the strength of four receivers about every millisecond on the firmware we checked. We have only seen logs without a drone connected, so reading a connected one is untested. DJI also switches antennas by itself there, and the log doesn\'t say which one is in use.</p>'
+  $('safe').innerHTML = [g === 'g2' ? 'Don\'t switch the goggles on with an outside antenna missing. Those two also send, and sending without an antenna can damage the radio.' : g === 'g3' ? 'Don\'t switch the goggles on with ANT0, ANT1, ANT2 or ANT3 unplugged. Those can also send, and sending without an antenna can damage the radio. ANT4 and ANT5 only receive (fpvOS).' : 'Don\'t switch the goggles on with an antenna unplugged. Some of them also send, and sending without an antenna can damage the radio.', g === 'g3' ? 'Don\'t mix up WIFI and GNSS with the video antennas. They sit in the same row.' : g === 'n3' ? 'We have no photo of the N3\'s board, so we don\'t name its connectors. Follow each cable.' : 'MCX sockets wear out from frequent swapping. Pull straight.', 'Check the connector: SMA and RP-SMA screw together but make no contact.', 'Opening the goggles can end the warranty.'].map(x => `<li>${x}</li>`).join('')
+  $('limits').innerHTML = (g === 'g2' ? ['Bitrate also follows interference and the drone\'s position, so small differences mean little.', 'It can\'t say which of the four antennas made the difference.'] : ['Numbers are differences in dB, not calibrated dBm. +3 dB is twice the power on that one receiver.', 'The goggles add up all receivers, so one antenna 6 dB better does not give 6 dB more in total. The line "All four together" shows that.', 'This tests receiving. A longer range for the picture doesn\'t improve what the goggles send back to the drone.', 'The ± is our estimate: 1 dB of allowance, the spread of the readings and the rounding in the log.']).concat('A patch antenna is strong forwards and weak behind you. That\'s why the test turns.').map(x => `<li>${x}</li>`).join('')
+  $('src').innerHTML = `Version 0.1, tested on made-up recordings and on unconnected DJI logs, not yet on a real antenna swap. Free, MIT licence. Facts from ${L(AN, 'the Analog mod')}, ${L(FP, 'fpvOS')} and ${L(OD, 'OpenDJI')}, read on 30 December 2026.`
+}
+function drawPick(keep) {
+  const o = runs.map((r, i) => `<option value="${i}">${esc(r.name)} (${esc(r.sub)})</option>`).join('')
+  const b = keep ? $('before').value : Math.max(0, runs.length - 2), a = keep ? $('after').value : runs.length - 1
+  $('before').innerHTML = $('after').innerHTML = o; $('before').value = b; $('after').value = a
+}
+const nameOf = i => g === 'g3' && i > 1 ? `${i === 2 ? 'Left' : 'Right'} ${want[i - 2] === 'fold' ? `fold-out (ANT${i - 2})` : `inside (ANT${i})`}` : G[g].label[i]
+function drawResult() {
+  if (g === 'g2') return
+  const B = runs[$('before').value], A = runs[$('after').value], other = runs.find(r => r.goggles && r.goggles !== g)
+  // The left and right receiver of the Goggles 3 count for the antenna that was changed
+  if (g === 'g3') want = [['a0', 'a2'], ['a1', 'a3']].map(([f, b]) => ch[b] && !ch[f] ? 'band' : 'fold')
+  const changed = [0, 1, 2, 3].map(i => Object.entries(G[g].rx).some(([c, r]) => r === i && ch[c])), dji = B && B.kind === 'dji' || A && A.kind === 'dji'
+  $('sides').innerHTML = g === 'g3' ? `<small>Counted: moments when the left receiver used its ${want[0] === 'fold' ? 'fold-out' : 'inside'} antenna and the right one its ${want[1] === 'fold' ? 'fold-out' : 'inside'} antenna.${(ch.a0 && ch.a2) || (ch.a1 && ch.a3) ? ' You changed both on one side: this shows the fold-out. Untick it above to see the inside one.' : ''}</small>` : ''
+  $('demo').textContent = demo ? 'Example with made-up numbers' : ''
+  const any = changed.some(Boolean), r = Core.compare(B, A, changed, g === 'g3' && !dji ? want : null), W = r.warn
+  if (other) W.unshift(`This log comes from ${G[other.goggles].name}. Choose that at the top, or the antenna names will be wrong.`)
+  if (dji && g === 'g3') W.unshift('DJI switches between fold-out and inside antenna by itself, and this log does not say which one was in use.')
+  if (!any) W.unshift('Mark at the top which antennas you changed. The unmarked ones are used to measure against.')
+  $('warn').innerHTML = W.map(x => `<li>${esc(x)}</li>`).join(''); $('warn').hidden = !W.length
+  if (r.empty) { $('say').textContent = 'Nothing to compare yet'; $('bars').innerHTML = `<p>${esc(r.empty)}</p>`; return drawTime(B, A) }
+  const main = [0, 1, 2, 3].filter(i => changed[i]), word = { better: 'better', worse: 'worse' }
+  $('say').textContent = !any ? 'Which antennas did you change?' : main.length === 1 ? (x => x.verdict === 'unknown' ? `${nameOf(main[0])}: too weak to measure` : x.verdict === 'same' ? `${nameOf(main[0])}: no clear difference` : `${nameOf(main[0])}: ${x.floor ? 'more than ' : ''}${Math.abs(x.d).toFixed(1)} dB ${word[x.verdict]}`)(r.rx[main[0]]) : `All four together: ${r.all.verdict === 'same' ? 'no clear difference' : `${Math.abs(r.all.d).toFixed(1)} dB ${word[r.all.verdict]}`}`
+  const top = Math.max(6, ...r.rx.map(x => Math.abs(x.d) + x.pm), Math.abs(r.all.d) + r.all.pm), pc = v => v / top * 50
+  const bar = (n, s, x) => { const lo = Math.max(-50, pc(x.d - x.pm)), hi = Math.min(50, pc(x.d + x.pm)), w = Math.abs(pc(x.d)); return `<div class="bar"><div><b>${n}</b><small>${s}</small></div><div class="trk"><i style="left:${x.d < 0 ? 50 - w : 50}%;width:${w}%;background:var(--${x.verdict === 'same' || x.verdict === 'unknown' ? 'dim' : x.d > 0 ? 'up' : 'down'})"></i><u style="left:${50 + lo}%;width:${hi - lo}%"></u></div><div class="v">${x.verdict === 'unknown' ? '?' : (x.floor ? '&gt; ' : '') + sg(x.d) + ' dB'}<small>±${x.pm.toFixed(1)}</small></div></div>` }
+  const say = x => x.floor === 'both' ? 'too weak in both recordings' : x.floor ? `too weak to read ${x.floor}` : { better: 'better', worse: 'worse', same: 'no clear difference' }[x.verdict]
+  const each = main.length === 1 && r.rx[main[0]].each
+  $('bars').innerHTML = (each && r.rx[main[0]].verdict !== 'unknown' ? `<p style="margin-bottom:8px">In each quarter of the recording: ${each.map(x => sg(x)).join(', ')} dB</p>` : '') + G[g].order.map(i => { const x = r.rx[i]; return bar(nameOf(i), (x.ref ? 'not changed, ' : 'changed, ') + say(x), x) }).join('') + bar('All four together', say(r.all), r.all) + `<small>Thin line: the range the true value is likely in. ${r.nB} and ${r.nA} readings used.</small>`
+  drawTime(B, A)
+}
+let hit = null
+function drawTime(B, A) {
+  const s = $('plot'), w = s.clientWidth, h = 230, l = 42, gap = 22, top = 24, bot = 26; if (!w || !B) return
+  const R = [B, A], all = R.flatMap(r => r.rows.flatMap(x => x.lev)), lo = Math.floor(Core.med(all) / 5) * 5 - 5, min = Math.min(lo, Math.floor(Math.min(...all) / 5) * 5), max = Math.ceil(Math.max(...all) / 5) * 5 + 1
+  const pw = (w - l - gap - 6) / 2, y = v => top + (max - v) / (max - min) * (h - top - bot), step = max - min > 40 ? 20 : max - min > 20 ? 10 : 5; let o = ''
+  for (let v = Math.ceil(min / step) * step; v <= max; v += step) o += `<line x1="${l}" x2="${w - 6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`
+  const P = R.map((r, k) => { const x0 = l + k * (pw + gap), t0 = r.rows[0].t, t1 = Math.max(t0 + 1, r.rows.at(-1).t), x = t => x0 + (t - t0) / (t1 - t0) * pw, st = Math.max(1, Math.ceil(r.rows.length / pw)), rows = r.rows.filter((_, i) => i % st === 0)
+    o += `<text x="${x0}" y="14">${k ? 'After' : 'Before'}</text><text x="${x0}" y="${h - 6}">0 s</text><text x="${x0 + pw}" y="${h - 6}" text-anchor="end">${t1 - t0} s</text>`
+    for (const i of G[g].order) o += `<polyline fill="none" stroke="var(--c${i})" stroke-width="2" stroke-linejoin="round" points="${rows.map(q => `${x(q.t).toFixed(1)},${y(q.lev[i]).toFixed(1)}`).join(' ')}"/>`
+    return { x0, x1: x0 + pw, t0, t1, rows: r.rows, k } })
+  s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.innerHTML = o + `<line id="cur" y1="${top}" y2="${h - bot}" stroke="var(--ink)" visibility="hidden"/>`; hit = P
+  $('leg').innerHTML = G[g].order.map(i => `<span><i style="background:var(--c${i})"></i>${g === 'g3' ? G.g3.label[i] : nameOf(i)}</span>`).join('') + '<span class="dim">dB</span>'
+  $('read').textContent = 'Point at or tap the chart for values. Cover one antenna with your hand while recording, and its line drops: that shows which is which.'
+}
+$('plot').addEventListener('pointermove', e => point(e)); $('plot').addEventListener('pointerdown', e => point(e))
+function point(e) { if (!hit) return; const b = $('plot').getBoundingClientRect(), x = e.clientX - b.left, p = x < (hit[0].x1 + hit[1].x0) / 2 ? hit[0] : hit[1], t = p.t0 + (x - p.x0) / (p.x1 - p.x0) * (p.t1 - p.t0), q = p.rows.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a), c = $('cur'), cx = p.x0 + (q.t - p.t0) / (p.t1 - p.t0) * (p.x1 - p.x0)
+  c.setAttribute('x1', cx); c.setAttribute('x2', cx); c.setAttribute('visibility', 'visible')
+  $('read').textContent = `${p.k ? 'After' : 'Before'}, ${q.t - p.t0} s: ` + G[g].order.map(i => `${g === 'g3' ? G.g3.label[i] : nameOf(i)} ${q.floor[i] ? 'under ' : ''}${q.lev[i].toFixed(0)}`).join(', ') + ' dB' }
+
+$('spots').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `<tr><td>${i}</td><td><input type="number" inputmode="decimal" min="0" id="sb${i}" aria-label="Spot ${i} before"></td><td><input type="number" inputmode="decimal" min="0" id="sa${i}" aria-label="Spot ${i} after"></td></tr>`).join('')
+const num = id => $(id).value === '' ? NaN : Number($(id).value)
+function drawHand() { const r = Core.spots([1, 2, 3, 4, 5, 6, 7, 8].map(i => [num('sb' + i), num('sa' + i)]))
+  $('hsay').textContent = !r.n ? 'Fill in at least 5 spots.' : r.verdict === 'few' ? `${r.n} of at least 5 spots filled in.` : r.verdict === 'same' ? `No clear difference: ${r.up} spots better, ${r.down} worse, ${r.n - r.up - r.down} equal.` : `The ${r.verdict === 'better' ? 'new' : 'old'} antennas were better at all ${r.n} spots, by ${Math.abs(r.d).toFixed(0)} Mbps in the middle.` }
+const keepHand = () => store.set('spots', JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8].map(i => [$('sb' + i).value, $('sa' + i).value])))
+$('spots').addEventListener('input', () => { keepHand(); drawHand() })
+
+async function open(list) {
+  $('err').hidden = true; const got = [], bad = []
+  for (const f of list) { $('say').textContent = `Reading ${f.name}`; await new Promise(r => setTimeout(r, 20)); try { got.push(...Core.read(await f.arrayBuffer(), f.name)) } catch (e) { bad.push(e.message) } }
+  if (got.length) { runs = demo ? got : [...runs, ...got]; if (demo) ch = {}; demo = false; const m = got.find(r => r.goggles); if (m && m.goggles !== g) { g = m.goggles; store.set('g', g); ch = {} } drawBoard(); drawPick() }
+  if (bad.length) { $('err').textContent = bad.join(' '); $('err').hidden = false }
+  drawResult()
+}
+$('files').addEventListener('change', async e => { const l = [...e.target.files]; e.target.value = ''; await open(l) })
+$('drop').addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over') }); $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'))
+$('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); open([...e.dataTransfer.files]) })
+$('before').addEventListener('change', drawResult); $('after').addEventListener('change', drawResult)
+$('pick3').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === g) return; g = b.dataset.g; store.set('g', g); if (demo) { setDemo(); drawPick() } else ch = {}; drawBoard(); drawResult(); $('is-' + g).focus() })
+$('con').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; ch[b.dataset.c] = !ch[b.dataset.c]; drawBoard(); drawResult(); $('con-' + b.dataset.c).focus() })
+const kept = store.get('g'); if (G[kept]) g = kept
+try { JSON.parse(store.get('spots') || '[]').forEach(([b, a], i) => { $('sb' + (i + 1)).value = b; $('sa' + (i + 1)).value = a }) } catch { }
+setDemo(); drawBoard(); drawPick(); drawResult(); drawHand()
+let w0 = $('plot').clientWidth; new ResizeObserver(() => { const w = $('plot').clientWidth; if (w && w !== w0) { w0 = w; drawResult() } }).observe($('plot'))
+window.gia = { state: () => ({ g, runs, ch, demo }) }
+}</script></body></html>

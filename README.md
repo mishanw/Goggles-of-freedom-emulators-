@@ -1,12 +1,14 @@
-# Goggles of Freedom: emulators
+# Goggles of Freedom: emulators and tools
 
-A pretend pair of DJI goggles on your computer. Try a Tinkerglass mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
+**Emulators:** a pretend pair of DJI goggles on your computer. Try a Tinkerglass mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
+
+**Tools:** [Black Hole Tools](Black%20Hole%20Tools/) and the [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) for recordings, logs and antennas, [further down](#tools).
 
 Unofficial. Not made, checked or supported by DJI or by the authors of any mod. There is no DJI software in here.
 
 ![The Goggles 3 emulator](source/emulator-overview.png)
 
-## Download
+## Emulators
 
 The newest version for each pair of goggles, each in its own folder:
 
@@ -18,7 +20,7 @@ The newest version for each pair of goggles, each in its own folder:
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
 
-## What you should know
+### What you should know
 
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
 - There is no radio, no Wi-Fi chip and no video decoder chip: no live video. Heat can't be shown either.
@@ -26,8 +28,20 @@ On the page that opens, press the download button. Unpack the zip, then start `S
 - An early Goggles 3 version opened on a real Windows PC. The Windows zips here have only been tried on Linux with Wine.
 - Goggles 2 and N3 were never compared with real ones. Their readmes say what is confirmed and by whom.
 
-The code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.
+The emulators' code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.
+
+## Tools
+
+| Tool | What it does | State |
+|---|---|---|
+| [Black Hole Analyzer](Black%20Hole%20Tools/analyzer/) | One offline page for raw radio recordings, goggles readings and video. [Get the page](Black%20Hole%20Tools/analyzer/Black%20Hole%20Analyzer.html) | Tested only by us, in Chrome on a computer |
+| [Black Hole Recorder](Black%20Hole%20Tools/recorder/) | Tinkerglass mod that records battery, fan, temperatures and antenna strengths that other mods hand in | **Emulator only. Never run on real goggles. Don't fly with it** |
+| [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) | One offline page that shows how many dB a new antenna gained or lost. [Get the page](Goggles%20Input%20Analyzer/Goggles%20Input%20Analyzer.html) | No real antenna swap tested yet |
+| [Live look](Black%20Hole%20Tools/live-look/) | Windows script for a live look at signals with a TP-Link adapter and Open58. Receives only | **Never run** |
+| [Log format](Black%20Hole%20Tools/log-format/) | The CSV format the tools share, an example and a checker | Tested on a computer |
+
+The two pages: download the `.html` file and open it in Chrome or Edge. Your files stay on your computer.
 
 ## Licences and thanks
 
-MIT, except two files under AGPL-3.0-or-later: [LICENSES.md](LICENSES.md).
+MIT, except the recorder and two files of the emulator, which are AGPL-3.0-or-later: [LICENSES.md](LICENSES.md).

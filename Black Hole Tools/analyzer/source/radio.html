@@ -1,0 +1,15 @@
+<div class="row" style="margin-bottom:10px"><div><h2 id="title"></h2><div class="dim" id="sub"></div></div>
+<div class="tools"><label>Middle <input type="number" id="fc" step="0.001"> MHz</label><label>Rate <input type="number" id="fs" step="0.001"> MS/s</label><select id="type" aria-label="Sample type"></select><button id="apply">Apply</button></div></div>
+<div id="antbox" class="card" hidden><div class="row"><h2>Antennas</h2><div class="tools"><select id="antsig" aria-label="Signal to compare"></select><span class="dim" id="antone"></span></div></div>
+<div id="ants" role="tablist" aria-label="Antennas"></div><div id="antcmp"></div><p class="dim" id="antnote"></p></div>
+<div id="sigs"></div>
+<details id="seenbox" hidden><summary>Seen since you started watching</summary><div id="seen"></div></details>
+<div class="tools" style="margin-bottom:8px"><button id="all">Whole recording</button><button id="in">Zoom in</button><button id="out">Zoom out</button><button id="left" aria-label="Earlier">◀</button><button id="right" aria-label="Later">▶</button><button id="meas">Measure only what is shown</button>
+<label>Join gaps under <input type="number" id="join" value="10" min="0" step="1" style="width:76px"> µs</label><select id="nfft" aria-label="Frequency detail"><option value="256">Coarse frequency</option><option value="1024" selected>Normal frequency</option><option value="4096">Fine frequency</option></select></div>
+<div id="read">Move over a chart to read values. Tap or click to set the marker, drag across to zoom.</div>
+<div class="card"><h2>Strength over time</h2><canvas id="cl" style="height:150px"></canvas>
+<h2 style="margin-top:8px">Frequency over time</h2><canvas id="cw" style="height:300px"></canvas></div>
+<div class="card"><div class="row"><h2>Spectrum of what is shown</h2><div class="legend"><span><i style="background:#e76624"></i>highest</span><span><i style="background:#338ced"></i>average while a signal is on</span><span id="lm" hidden><i style="background:#edf3fc"></i>at the marker</span><span id="lq"><i style="background:#00a888"></i>between pulses</span></div></div><canvas id="cs" style="height:260px"></canvas></div>
+<div class="card"><div class="tools"><h2>Marker</h2><button id="mprev" aria-label="Marker earlier">◀</button><input type="number" id="mark" step="any" aria-label="Marker, milliseconds"> ms<button id="mnext" aria-label="Marker later">▶</button><span class="dim" id="marktext">Tap a chart above to look at one moment.</span></div><input type="range" id="slide" min="0" max="10000" step="1" value="0" aria-label="Marker position"></div>
+<details><summary id="ptitle">Pulses</summary><div id="ptable"></div></details>
+<div class="tools"><button id="png">Save picture</button><button id="fftcsv">Save spectrum</button><button id="csv">Save pulse list</button><button id="tgbb">Save readings (tgbb-0.2)</button></div>
