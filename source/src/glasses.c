@@ -227,10 +227,13 @@ static void icon(int t, float x, float y, uint32_t k) {
     else if (t == 3) { float a[12]; for (int i = 0; i < 6; i++) { a[2 * i] = x + 26 * sinf((float)i * 1.0472f); a[2 * i + 1] = y - 26 * cosf((float)i * 1.0472f); } g_poly(c, a, 6, k); g_disc(c, x, y, 9, DARK); }
     else for (int i = -1; i < 2; i++) g_disc(c, x + 20 * i, y, 6.5f, k);
 }
+static char live[200]; static time_t live_at;          /* what the picture from outside is (g3live), empty: there is none */
+static int live_look(void) { struct stat s; char b[200] = ""; time_t t = 0; if (!stat("/dev/g3/live", &s)) { t = s.st_mtime + 1; if (t == live_at) return 0; int f = open("/dev/g3/live", O_RDONLY | O_CLOEXEC); if (f >= 0) { ssize_t k = read(f, b, sizeof b - 1); b[k > 0 ? k : 0] = 0; close(f); } if (!*b) strcpy(b, "Live picture"); } int ch = strcmp(b, live); strcpy(live, b); live_at = t; return ch; }
 static void home(void) {
     char b[64]; g_text(c, &F25, 40, 24, "EMULATOR", GREY); g_text(c, &F25, 200, 24, mods ? "Tinkerglass is running" : "stock, no mods", mods ? GREEN : 0xffe0b060u);
     telemetry("battery_charge", b, sizeof b); time_t t = time(NULL); struct tm m; gmtime_r(&t, &m); char s[128]; snprintf(s, sizeof s, "Goggles %s    %02d:%02d UTC", b, m.tm_hour, m.tm_min); g_text(c, &F25, W - 40 - g_width(&F25, s), 24, s, WHITE);
-    if (view == HOME) {
+    if (view == HOME && *live) { int w = g_width(&F25, live); g_box(c, (W - w) / 2 - 24, 14, w + 48, 46, 8, 0xc0242629u); g_text(c, &F25, (W - w) / 2, 22, live, GREEN); }
+    else if (view == HOME) {
         g_box(c, 1160, 712, 632, 130, 8, 0xe0242629u); g_text(c, &F25, 1190, 734, "No aircraft connected.", WHITE); g_text(c, &F25, 1190, 774, g2 ? "Click here, or swipe right for the menu." : "Click here or press OK for the menu.", WHITE);
         g_box(c, 1160, 852, 632, 62, 8, 0xe02c3034u); opt(T[0].opt, T[0].val, b, sizeof b); g_text(c, &F25, 1190, 868, b, ORANGE);
     }
@@ -335,7 +338,7 @@ int main(void) {
     int p = open(PL_PATH, O_RDWR | O_CLOEXEC); if (p >= 0) { G = mmap(0, sizeof(plane_t) * PL_N, PROT_READ | PROT_WRITE, MAP_SHARED, p, 0); if (G == MAP_FAILED) G = NULL; close(p); }
     for (int i = 0; i < NT; i++) def[i] = T[i].val; load(); if (G) G[7].pad[0] = (uint8_t)T[item("Display", "Brightness")].val;
     struct pollfd f[3] = { { open("/dev/input/event0", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { open(g2 ? "/dev/input/event7" : "/dev/input/event3", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { input_named(g2 ? "g3-mouse" : "ext_touch"), POLLIN, 0 } };
-    int tx = 0, ty = 0, moved = 0; menu_load(); view = MENU; show_tab(nt == 5 && n3); draw();      /* the menu is open from the start, so that nobody takes the home screen for a fault */
+    int tx = 0, ty = 0, moved = 0, touched = 0; menu_load(); view = MENU; show_tab(nt == 5 && n3); draw();      /* the menu is open from the start, so that nobody takes the home screen for a fault */
     for (int round = 0;; round++) {
         int dirty = 0; struct input_event e; poll(f, 3, 50);
         for (int i = 0; i < 2; i++) while (read(f[i].fd, &e, sizeof e) == sizeof e) { int k = g2 ? i ? pad(&e) : e.type == EV_KEY && e.value == 1 && e.code == G2_BACK ? K_BACK : 0 : e.type == EV_KEY && e.value == 1 ? e.code : 0; if (k) { key(k); dirty = 1; } }
@@ -343,7 +346,9 @@ int main(void) {
             if (e.code == ABS_MT_POSITION_X) { tx = e.value; moved = 1; } else if (e.code == ABS_MT_POSITION_Y) { ty = e.value; moved = 1; }
             else if (e.code == ABS_MT_TRACKING_ID && e.value < 0) dirty |= point(tx, ty, 1);
         }
+        if (dirty) touched = round;
         if (moved) { moved = 0; dirty |= point(tx, ty, 0); }
+        if (round % 10 == 0 && live_look()) { dirty = 1; if (*live && view == MENU && (!touched || round - touched > 200)) { view = HOME; inside = 0; } }      /* a picture came: the menu makes room, unless somebody is using it */
         if (dirty || round % 100 == 0) draw();
         EwProcessSignals();
     }

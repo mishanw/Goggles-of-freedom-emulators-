@@ -6,12 +6,12 @@ set -e; cd "$(dirname "$0")"; M=$1; N=${M#g}; NN=$(echo $N | tr a-z A-Z); case $
 [ -f disks.pack ] && [ -f parts.json ] || { echo "disks.pack is missing, see the top of this file"; exit 1; }
 S=goggles$N-emulator; Z=$(mktemp -d); trap 'rm -rf "$Z"' EXIT; mkdir -p out "$Z/l/$S-linux/mods" "$Z/l/$S-linux/files" "$Z/w/$S-windows/mods" "$Z/w/$S-windows/files" "$Z/w/$S-windows/emulator" "$Z/w/$S-windows/source/tools"
 L=$Z/l/$S-linux; W=$Z/w/$S-windows
-cp -r build.sh setup.sh start.sh g3emu.py g3install.py LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt MODEL $EX bin etc src tests tools "$L/"
+cp -r build.sh setup.sh start.sh g3emu.py live.py livesignal.py g3install.py LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt MODEL $EX bin etc src tests tools "$L/"
 cp $PIC "$L/"; echo $U > "$L/UPDATE"; sed "s/@U@/$U/" $RM > "$L/README.md"; cp $T/mods.txt "$L/mods/put-zips-here.txt"; cp files/put-files-here.txt "$L/files/"
 [ $M = g3 ] || find "$L/tests" -name '*.py' ! -name common.py ! -name start.py -exec rm {} +
 crlf() { sed 's/\r*$/\r/' "$1"; }
 sed "s/Goggles 3 emulator/Goggles $NN emulator, Update $U/" win/START.bat > "$W/START.bat"; sed "s/@U@/$U/" $T/README.txt | crlf - > "$W/README.txt"; crlf $T/mods.txt > "$W/mods/put-zips-here.txt"; cp files/put-files-here.txt "$W/files/put-files-here.txt"
-cp g3emu.py g3setup.py g3install.py disks.pack parts.json win/windows.py MODEL LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt "$W/emulator/"; echo $U > "$W/emulator/UPDATE"
+cp g3emu.py live.py livesignal.py tools/iqconv.py g3setup.py g3install.py disks.pack parts.json win/windows.py MODEL LICENSE-MIT.txt LICENSE-AGPL-3.0.txt FONT-LICENSE.txt "$W/emulator/"; echo $U > "$W/emulator/UPDATE"
 cp -r src etc bin build.sh setup.sh MODEL "$W/source/"; cp tools/mkpack.py tools/made_up_telemetry.py "$W/source/tools/"
 cp etc/settings-$M.txt "$L/settings.txt"; crlf etc/settings-$M.txt > "$W/settings.txt"; rm -f "$L"/etc/settings-*.txt "$W"/source/etc/settings-*.txt
 find "$Z" -name __pycache__ -prune -exec rm -rf {} +

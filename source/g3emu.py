@@ -31,7 +31,7 @@ def window_kind():
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
     def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False):
-        self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = None
+        self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
@@ -72,6 +72,7 @@ class Emu:
             f = self.inbox if d == 'inbox' else f'{self.w}/{d}.img'
             a += ['-drive', f'if=none,id=d{i},format=raw,file={f}', '-device', f'virtio-blk-pci,drive=d{i},addr=0x{i + 8:x}']
         if self.card: a += ['-drive', f'if=none,id=card,format=raw,file=nbd:unix:{self.card.sock},cache=none', '-device', 'virtio-blk-pci,drive=card,addr=0x10,serial=SDCARD']      # sdcard.Card
+        if self.live: a += ['-drive', f'if=none,id=live,format=raw,file=nbd:127.0.0.1:{self.live},readonly=on', '-device', 'virtio-blk-pci,drive=live,addr=0x11,serial=LIVE']      # live.Live
         self.p = subprocess.Popen(a, stderr=open(f'{self.w}/qemu.err', 'w')); self.t0 = time.time()
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
         return self
@@ -211,6 +212,8 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   key BACK                 also OK, UP, DOWN, LEFT, RIGHT
   push file /data/x        copies a file into the goggles;  pull /data/x file  gets one out
   shot picture.png         saves the picture
+  live open58              shows the picture of Open58 in the goggles; also: live window NAME, live screen,
+                           live camera NAME, live file PATH, live signal, live off; live alone tells how it goes
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)')
@@ -218,14 +221,14 @@ def settings(path):
     """the file settings.txt: lines like  slow = yes"""
     try: t = open(path, encoding='utf-8-sig', errors='replace').read() if path else ''
     except OSError: t = ''
-    return {k.strip().lower(): v.strip().lower() for k, v in (l.split('=', 1) for l in t.splitlines() if '=' in l and not l.lstrip().startswith('#'))}
+    return {k.strip().lower(): v.strip() if k.strip().lower() == 'live' else v.strip().lower() for k, v in (l.split('=', 1) for l in t.splitlines() if '=' in l and not l.lstrip().startswith('#'))}
 
 def main():
     import argparse
     a = argparse.ArgumentParser(description='Start the emulator by hand. Keys: arrows, Enter = OK, Esc = BACK.')
     a.add_argument('work', help='folder for this pretend pair of goggles (kept between starts)'); a.add_argument('--inbox', help='folder to show at /tmp/inbox'); a.add_argument('--files', help='the same, but only if there is something in it'); a.add_argument('--no-window', action='store_true'); a.add_argument('--big', action='store_true', help='a window of 2400 x 1080 instead of 1600 x 720')
     a.add_argument('--mods', help='folder with Tinkerglass\'s zip and mods\' zips: installed when they changed since the last start'); a.add_argument('--only', help='of those, only these mods (ids with commas between)')
-    a.add_argument('--firmware', choices=('01.12', '01.14'), help='Goggles 2: the firmware version the goggles name'); a.add_argument('--slow', action='store_true', help='time inside runs only as fast as this computer keeps up'); a.add_argument('--adb', action='store_true', help='let the adb program of this computer reach the goggles'); a.add_argument('--settings', help='text file with the same choices')
+    a.add_argument('--firmware', choices=('01.12', '01.14'), help='Goggles 2: the firmware version the goggles name'); a.add_argument('--slow', action='store_true', help='time inside runs only as fast as this computer keeps up'); a.add_argument('--adb', action='store_true', help='let the adb program of this computer reach the goggles'); a.add_argument('--live', help='a live picture from this computer: open58, "window NAME", screen, "camera NAME", "file PATH", signal or off'); a.add_argument('--settings', help='text file with the same choices')
     o = a.parse_args(); s = settings(o.settings)
     if s.get('slow') == 'yes': o.slow = True
     if s.get('adb') == 'yes': o.adb = True
@@ -238,11 +241,13 @@ def main():
             try: install(o.work, zips, o.only.split(',') if o.only else None); open(seen, 'w').write(now)
             except g3install.Bad as x: print('\nNOT INSTALLED:', x, '\n')
     e = Emu(o.work, window=not o.no_window, size=(2400, 1080) if o.big else None, append=f'g3.fw={fw}' if fw else '', slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips else 'Starting the goggles.')
+    import live; L = live.Live(e)
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
     e.on().ready(1200 if o.slow else 240); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')
     if e.adb: print(f'adb: this goggles is emulator-{e.adb - 1}, as in  adb -s emulator-{e.adb - 1} shell    (not in "adb devices"? Then: adb connect 127.0.0.1:{e.adb})')
     elif o.adb: print('adb: no free port between 5555 and 5585, so it is off.')
+    L.start(o.live or s.get('live', 'off'))
     on = [True]
     def watch():                                            # switched off with the Power button, or the window was closed
         while on[0]:
@@ -266,10 +271,12 @@ def main():
                     elif c == 'shot': print(e.shot(os.path.abspath(l[5:].strip())))
                     else: v = [x.strip('"') for x in shlex.split(l, posix=not WIN)]; print(getattr(e, c)(v[1], v[2]))
                 except (KeyError, IndexError, ValueError, OSError, RuntimeError) as x: print('That did not work:', x, '\n' + HELP if isinstance(x, (KeyError, IndexError, ValueError)) else '')
+            elif c == 'live' and len(w) == 1: print(f'live = {L.what or "off"}' + ('' if not L.what or L.what.startswith('signal') else f', {L.rate():.0f} pictures a second'))
+            elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')
             elif l == 'off': break
             elif l: print(e.sh(l)[1], end='')
     except KeyboardInterrupt: pass
-    on[0] = False
+    on[0] = False; L.close()
     if e.p.poll() is None: e.off()
 if __name__ == '__main__': main()

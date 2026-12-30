@@ -10,6 +10,8 @@ on property:sys.usb.config=none
     setprop sys.usb.state none
 on property:sys.usb.config=rndis,mass_storage,bulk,acm
     setprop sys.usb.state ${sys.usb.config}
+service g3live /system/bin/g3live
+    oneshot
 service g3play /system/bin/g3play /tmp/inbox/replay/video.g3y
     oneshot
 service dji_gfsk_agent /system/bin/sleep 1000000

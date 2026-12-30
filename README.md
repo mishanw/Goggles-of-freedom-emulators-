@@ -14,16 +14,24 @@ The newest version for each pair of goggles, each in its own folder:
 
 | | Windows | Linux | Version | How to |
 |---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%202.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%202.zip) | Update 2 | [readme](source/README.md) |
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4, live video | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4 | [readme](source/g2/README.md) |
-| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1 | [readme](source/n3/README.md) |
+| [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
+
+### Live video (new, Goggles 3 and N3)
+
+The goggles can show a live picture that your computer receives: from [Open58](https://github.com/fredericktky/Open58) with its USB adapter (analog or HDZero), from the window of an HDMI capture device, or the whole screen. Start Open58, watch a channel, start the emulator.
+
+- **Untested with a real adapter running live and on real Windows.** Made-up signals gave 18 pictures a second for analog and 11 for HDZero on Linux.
+- Your computer decodes the signal, the goggles show the finished picture. So this doesn't test a mod.
+- On Goggles 3, `live signal` feeds the raw analog signal to the goggles' own Analog mod instead. It decodes in slow motion, about 8 times slower than real.
 
 ### What you should know
 
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
-- There is no radio, no Wi-Fi chip and no video decoder chip: no live video. Heat can't be shown either.
+- There is no radio, no Wi-Fi chip and no video decoder chip. Live video comes from your computer, see above. Heat can't be shown.
 - Everything is several times slower than on real goggles.
 - An early Goggles 3 version opened on a real Windows PC. The Windows zips here have only been tried on Linux with Wine.
 - Goggles 2 and N3 were never compared with real ones. Their readmes say what is confirmed and by whom.

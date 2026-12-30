@@ -15,7 +15,7 @@ def analog(src, out, seconds=None):
     # overlapping blocks: transform, keep the channel with soft edges, transform back at 15.36 MS/s
     B = down * 2048; O = down * 128; M = up * 2048; hop = B - 2 * O; f = np.fft.fftfreq(B, 1 / fs); half = min(FS, fs) / 2
     g = np.clip((half - np.abs(f)) / (.1 * half), 0, 1).astype(np.float32); m2 = min(M, B) // 2
-    idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; N = 32032; left = np.empty(0, np.uint8); seq = 0; dc = None
+    idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; N = 8192; left = np.empty(0, np.uint8); seq = 0; dc = None
     a = np.memmap(src, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); a = a[:int(seconds * fs)] if seconds else a
     with open(out, 'wb') as fp:
         for i in range(0, len(a) - B, hop):

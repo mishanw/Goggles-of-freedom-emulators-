@@ -37,8 +37,23 @@ window then says so and installs nothing: they need a zip built from Tinkerglass
 Start over with new goggles: delete the folder "my-goggles".
 
 
+LIVE VIDEO
+The goggles can show a live picture that this PC already has, where DJI's own live picture would be.
+From a drone (analog or HDZero), with a USB adapter and Open58 (https://github.com/fredericktky/Open58):
+1. Start Open58-Web.bat and watch a channel there.
+2. Start the emulator. The picture comes by itself (settings.txt says  live = open58).
+From an HDMI capture device or any other app: type  live window NAME  in the black window. NAME is a part
+of the title of that app's window. Or  live screen  for the whole screen,  live off  to stop.
+Decoded in the goggles instead of the PC:  live signal 5732  records about a second of raw analog signal
+(close Open58 first), and the goggles' own Analog mod decodes it, 8 times slower than real. It needs
+Tinkerglass's zip in "mods". The first time it fetches numpy (about 15 MB).  live signal FILE.cs16  plays a recording.
+What this is: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
+Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
+Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
+
+
 WHAT IT CAN'T DO
-- There is no radio, Wi-Fi chip or video decoder chip: no live video.
+- There is no radio, Wi-Fi chip or video decoder chip: live video comes from outside, already decoded.
 - The menu is our own, not DJI's system: the same five buttons, but most settings are only remembered.
 - Everything is several times slower than on real goggles.
 - A mod that works here is NOT proven safe on real goggles.

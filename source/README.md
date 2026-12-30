@@ -40,12 +40,26 @@ For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install 
 
 Open a mod's menu entry as a tap would (inside): `echo analog.0 > /data/tinkerglass/run/menu/.l; mv /data/tinkerglass/run/menu/.l /data/tinkerglass/run/menu/launch-test-1-1`
 
+## Live video
+
+The emulator can show a live picture that this computer already has, where DJI's own live picture would be.
+
+**From a drone, with [Open58](https://github.com/fredericktky/Open58) and its USB adapter (analog or HDZero):** start Open58, watch a channel there, then start the emulator. The picture comes by itself (`live = open58` in `settings.txt`). Close Open58's own page if this computer is slow.
+
+**From an HDMI capture device or any app:** `live = window NAME` shows the window with NAME in its title. `live = screen` shows the main screen, `live = camera NAME` opens a capture device directly (needs ffmpeg).
+
+While the goggles run, type the same after the word `live`: `live window OBS`, `live off`. `live` alone says what is shown and how many pictures a second arrive.
+
+**Decoded in the goggles** (Goggles 3): `live signal 5732` records about a second of raw signal from the adapter with Open58's `kp_live`, and the goggles' own Analog mod decodes it, about 8 times slower than real time because the pretend processor is slow. Then the next second is recorded. `live signal FILE.cs16` plays a recording. It needs Tinkerglass's zip in `mods`, numpy, and Open58 closed, because only one program can have the adapter.
+
+**What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). With `live signal`, a real recording of an analog drone was decoded by the Analog mod in the goggles. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
+
 ## What a pass means
 
 **It means:** the mod's real program starts, draws, stops and leaves the start-up files alone; Tinkerglass goes back to the normal menu when a mod crashes or hangs; a dead battery in the middle of an install does not stop the next start.
 
 **It does NOT mean that a mod is safe on real goggles.** This is built from what the mods' authors wrote down about the goggles. It can't show:
-- anything the radio chip does: live radio, heat, transmit power. There is **no radio**
+- anything the radio chip does: live radio, heat, transmit power. There is **no radio**; live video comes from outside, already decoded
 - mistakes in DJI's own programs, or how a mod's hooks fit into them. The menu here is a stand-in
 - the real flash memory, boot loader, and DJI's checks before Android starts
 - speed: the pretend processor is several times slower, so timing and delay mean nothing here
@@ -70,7 +84,7 @@ A **fail** is worth more than a pass: it is a reason not to install.
 Without a radio, a mod can be installed, updated, removed, restarted, opened and closed, and its menus, scripts, logs and error messages can be tried. Tried so far:
 
 - **Analog, Tinkerglass's settings, Black Hole Recorder:** run. Analog also shows a picture from a recording.
-- **Kookaburra 0.44.0:** installs, survives a restart, and its entry opens. It ends where it needs the Wi-Fi chip. Started by hand with `KOOKA_BRIDGE_ARGS=-N`, its main-radio session gets as far as opening the display and starting the decoder, not to a radio. No live picture: there is no radio or video decoder chip, and its decoder is far too slow here.
+- **Kookaburra 0.44.0:** installs, survives a restart, and its entry opens. It ends where it needs the Wi-Fi chip. Started by hand with `KOOKA_BRIDGE_ARGS=-N`, its main-radio session gets as far as opening the display and starting the decoder, not to a radio. No picture from it: there is no radio or video decoder chip, and its decoder is far too slow here.
 - **PC Display:** needs the video decoder chip, so it does not answer unless started with `-N` (no picture).
 
 ## Tests

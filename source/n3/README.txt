@@ -36,6 +36,18 @@ Tried so far: Tinkerglass's source of 30 December 2026 with its Background mod.
 Start over with new goggles: delete the folder "my-goggles".
 
 
+LIVE VIDEO
+The goggles can show a live picture that this PC already has, where DJI's own live picture would be.
+From a drone (analog or HDZero), with a USB adapter and Open58 (https://github.com/fredericktky/Open58):
+1. Start Open58-Web.bat and watch a channel there.
+2. Start the emulator. The picture comes by itself (settings.txt says  live = open58).
+From an HDMI capture device or any other app: type  live window NAME  in the black window. NAME is a part
+of the title of that app's window. Or  live screen  for the whole screen,  live off  to stop.
+What this is: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
+Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
+Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
+
+
 YOUR OWN PROGRAMS AND RECORDINGS
 Put files into the folder "files". At the next start they are in /tmp/inbox inside the goggles.
 Type commands in the black window.
@@ -51,7 +63,7 @@ There were no Goggles N3 here to compare with. "Confirmed" = Tinkerglass's autho
 - Carried over from our Goggles 3 emulator, not checked for Goggles N3: details of the start-up and of the
   screen library.
 - Different: 2 GB of memory, a newer kernel, much slower.
-- Missing: radio, video decoder chip, head tracking, USB, sound. So no live video, and mods with their own
+- Missing: radio, video decoder chip, head tracking, USB, sound. So live video comes from outside, and mods with their own
   radio program (analog, HDZero and others) can't receive anything here.
 - Not imitated: the older firmware 01.00.0900, where Tinkerglass installs differently.
 A mod that works here is NOT proven safe on real goggles.

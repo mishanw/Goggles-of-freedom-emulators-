@@ -8,6 +8,8 @@ service g3files /system/bin/g3adbd files
 service g3syslog /system/bin/g3syslog /system/etc/g3/telemetry.csv
 service dji_audio /system/bin/sleep 1000000
 service dji_hdvt_gnd /system/bin/sleep 1000000
+service g3live /system/bin/g3live
+    oneshot
 service g3play /system/bin/g3play /tmp/inbox/replay/video.g3y
     oneshot
 on property:dji.glasses_service=0

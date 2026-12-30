@@ -38,6 +38,18 @@ Tried so far: Tinkerglass's source of 30 December 2026 (225afd6) with its Backgr
 
 **Mods that bring their own radio program** (analog, HDZero, Walksnail receivers and others) need the radio chip. There is none here. They may open, but they can't receive anything, and none has been tried on this N3 version.
 
+## Live video
+
+The emulator can show a live picture that this computer already has, where DJI's own live picture would be.
+
+**From a drone, with [Open58](https://github.com/fredericktky/Open58) and its USB adapter (analog or HDZero):** start Open58, watch a channel there, then start the emulator. The picture comes by itself (`live = open58` in `settings.txt`). Close Open58's own page if this computer is slow.
+
+**From an HDMI capture device or any app:** `live = window NAME` shows the window with NAME in its title. `live = screen` shows the main screen, `live = camera NAME` opens a capture device directly (needs ffmpeg).
+
+While the goggles run, type the same after the word `live`: `live window OBS`, `live off`. `live` alone says what is shown and how many pictures a second arrive.
+
+**What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
+
 ## Your own programs and recordings
 
 Put files into the folder `files`. At the next start they are in `/tmp/inbox` inside the goggles (read-only; copy a program to `/data/local/tmp` and `chmod 755` it). Type commands in the terminal.

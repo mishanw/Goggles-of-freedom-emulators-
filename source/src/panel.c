@@ -21,6 +21,30 @@ static uint32_t out[W * H], was[W * H]; static uint8_t chg[H + 1];
 static inline int cl(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 
+#define MIX(p, q, t) ((((((p) & 0xff00ff) * (256 - (t)) + ((q) & 0xff00ff) * (t)) >> 8) & 0xff00ff) | (((((p) & 0xff00) * (256 - (t)) + ((q) & 0xff00) * (t)) >> 8) & 0xff00))
+/* ---- a live picture (fmt 3), drawn softly in any size: n columns and rows of a screen on which one dot is sc dots of the goggles ---- */
+typedef struct { int n, w, dw, X, lo, hi, at[2]; float sc; int xi[W], xf[W]; uint32_t r[2][W], b[W + 1]; } live_t;
+static void live_set(live_t *L, const plane_t *g, int w, int n, float sc) {
+    L->at[0] = L->at[1] = -1; const int dw = (int)g->dw; if (L->n == n && L->w == w && L->dw == dw && L->X == g->x && L->sc == sc) return;
+    L->n = n; L->w = w; L->dw = dw; L->X = g->x; L->sc = sc; L->lo = n; L->hi = 0;
+    for (int x = 0; x < n; x++) { float q = ((float)x + .5f) * sc - (float)g->x; if (q < 0 || q >= (float)dw) continue; if (x < L->lo) L->lo = x; L->hi = x + 1; q = q * (float)w / (float)dw - .5f; if (q < 0) q = 0; L->xi[x] = (int)q; L->xf[x] = (int)((q - (float)(int)q) * 256); if (L->xi[x] >= w - 1) { L->xi[x] = w - 1; L->xf[x] = 0; } }
+}
+static const uint32_t *live_line(live_t *L, const uint8_t *px, int a) {
+    uint32_t *o = L->r[a & 1], *b = L->b; if (L->at[a & 1] == a) return o; L->at[a & 1] = a; const uint8_t *s = px + (size_t)a * (size_t)L->w * 3;
+    int x = 0; for (; x + 4 <= L->w; x += 4, s += 12) { uint32_t p, q, r; memcpy(&p, s, 4); memcpy(&q, s + 4, 4); memcpy(&r, s + 8, 4); b[x] = __builtin_bswap32(p) >> 8; b[x + 1] = __builtin_bswap32(p >> 24 | q << 8) >> 8; b[x + 2] = __builtin_bswap32(q >> 16 | r << 16) >> 8; b[x + 3] = __builtin_bswap32(r) & 0xffffff; }
+    for (; x < L->w; x++, s += 3) b[x] = (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | s[2];
+    b[L->w] = b[L->w - 1];
+    if (L->hi - L->lo == L->w && !L->xf[L->lo] && !L->xf[L->hi - 1]) memcpy(o + L->lo, b, (size_t)L->w * 4);
+    else for (int i = L->lo; i < L->hi; i++) { uint32_t p = b[L->xi[i]], q = b[L->xi[i] + 1], t = (uint32_t)L->xf[i]; o[i] = p == q || !t ? p : MIX(p, q, t); }
+    return o;
+}
+static void live_row(live_t *L, const plane_t *g, const uint8_t *px, int h, int y, uint32_t *d) {
+    float q = ((float)y + .5f) * L->sc - (float)g->y; if (q < 0 || q >= (float)g->dh || L->lo >= L->hi) { memset(d, 0, (size_t)L->n * 4); return; }
+    q = q * (float)h / (float)g->dh - .5f; if (q < 0) q = 0; int a = (int)q; uint32_t t = (uint32_t)((q - (float)a) * 256); if (a >= h - 1) { a = h - 1; t = 0; }
+    const uint32_t *A = live_line(L, px, a), *B = t ? live_line(L, px, a + 1) : A; if (L->lo) memset(d, 0, (size_t)L->lo * 4); if (L->hi < L->n) memset(d + L->hi, 0, (size_t)(L->n - L->hi) * 4);
+    if (!t) memcpy(d + L->lo, A + L->lo, (size_t)(L->hi - L->lo) * 4); else for (int x = L->lo; x < L->hi; x++) d[x] = MIX(A[x], B[x], t);
+}
+
 /* ---- the strip with the buttons: laid out for 320 x 720, drawn k times as large ---- */
 enum { B_UP, B_RIGHT, B_DOWN, B_LEFT, B_OK, B_BACK, B_POWER, B_N };
 static const struct { int dev, code, from; } B[B_N] = { { BT_STICK, 108, KEY_UP }, { BT_STICK, 105, KEY_RIGHT }, { BT_STICK, 103, KEY_DOWN }, { BT_STICK, 106, KEY_LEFT }, { BT_KEYS, 28, KEY_ENTER }, { BT_KEYS, 158, KEY_ESC }, { -1, 0, 0 } };
@@ -82,7 +106,9 @@ static void button(int b, int v) { down[b] = v;
 int main(void) {
     g2 = is_g2(); int fb = -1; while ((fb = open("/dev/fb0", O_RDWR)) < 0) usleep(200000);
     struct fb_var_screeninfo v; struct fb_fix_screeninfo fx; ioctl(fb, FBIOGET_VSCREENINFO, &v); ioctl(fb, FBIOGET_FSCREENINFO, &fx);
-    uint8_t *m = mmap(0, fx.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb, 0); if (m == MAP_FAILED) { perror("fb"); return 1; }
+    /* the picture is put together in m and written to the card in runs of changed lines: writing into the card's mapped memory costs a page fault for every 4 KB of every picture */
+    uint8_t *m = calloc(1, fx.smem_len), *ch = calloc(1, v.yres + 1); if (!m || !ch) return 1; ioctl(fb, FBIOPAN_DISPLAY, &v);      /* this switches the screen on */
+#define FLUSH() for (uint32_t a = 0, b; a < v.yres; a = b + 1) { for (b = a; ch[b]; b++) ch[b] = 0; if (b > a) (void)!pwrite(fb, m + a * fx.line_length, (size_t)(b - a) * fx.line_length, (off_t)a * fx.line_length); }
     int p = open(PL_PATH, O_RDWR | O_CREAT, 0666); if (ftruncate(p, (off_t)sizeof(plane_t) * PL_N)) return 1;
     plane_t *G = mmap(0, sizeof(plane_t) * PL_N, PROT_READ | PROT_WRITE, MAP_SHARED, p, 0); uint32_t seen[PL_N] = { 0 }, dead[PL_N] = { 0 };
     static struct { uint8_t *p; uint32_t gen, len; } dir[PL_N];       /* buffers of programs, drawn straight from there */
@@ -120,18 +146,30 @@ int main(void) {
             uint32_t d = G[i].owner && kill((pid_t)G[i].owner, 0) && errno == ESRCH; if (d != dead[i]) { dead[i] = d; dirty = 1; }
             if (G[i].pushes != seen[i]) { seen[i] = G[i].pushes; dirty = 1; }
         }
-        if (redraw) { redraw = 0; strip_draw(); for (int y = 0; y < sh; y++) memcpy(m + (uint32_t)y * fx.line_length + pw * 4, strip.p + y * st, (size_t)st * 4); if (!dirty) ioctl(fb, FBIOPAN_DISPLAY, &v); }
+        if (redraw) { redraw = 0; strip_draw(); for (int y = 0; y < sh; y++) { memcpy(m + (uint32_t)y * fx.line_length + pw * 4, strip.p + y * st, (size_t)st * 4); ch[y] = 1; } if (!dirty) FLUSH() }
         if (!dirty) continue;
-        memset(out, 0, sizeof out);
+        /* which lines of the goggles hold something of a layer above the live picture: only those are put together layer by layer */
+        static uint8_t row[PL_N][H], over[H + 1]; static uint32_t rowp[PL_N]; static live_t Lw, Lo; plane_t *lv = G[4].owner && !dead[4] && G[4].enabled && G[4].f[G[4].front].fmt == 3 && G[4].f[G[4].front].w && G[4].alpha ? &G[4] : 0; const uint8_t *lp = 0; int lh = 0;
+        if (lv) {
+            static const uint32_t none[W]; const uint32_t lf = lv->front; lp = lv->px[lf]; lh = (int)lv->f[lf].h; live_set(&Lw, lv, (int)lv->f[lf].w, pw < W ? pw : W, sc); live_set(&Lo, lv, (int)lv->f[lf].w, W, 1); memset(over, 0, sizeof over);
+            for (int z = 0; z < PL_N; z++) {
+                plane_t *g = &G[z]; if (z == 4 || !g->owner || dead[z] || !g->enabled || (g->glb && !g->alpha)) continue; const uint32_t p1 = g->pushes, k = g->front, w = g->f[k].w; int Y = g->y;
+                if (rowp[z] != p1 + 1) { rowp[z] = p1 + 1; for (uint32_t y = 0; y < H; y++) row[z][y] = y < g->f[k].h && (g->f[k].fmt != 1 || w > W || memcmp(g->px[k] + y * g->f[k].stride, none, w * 4)); }
+                for (int y = 0; y < H; y++) if (row[z][y] && y + Y >= 0 && y + Y < H) over[y + Y] = 1;
+            }
+            for (int y = 0; y < H; y++) if (over[y]) live_row(&Lo, lv, lp, lh, y, out + y * W);
+        } else memset(out, 0, sizeof out);
         for (int o = 0; o < PL_N; o++) {
-            plane_t *g = &G[order[o]]; if (!g->owner || dead[order[o]] || !g->enabled) continue;
+            plane_t *g = &G[order[o]]; if (!g->owner || dead[order[o]] || !g->enabled) continue; if (g == lv) { g->shown = g->pushes; continue; }
             uint32_t k = g->front, w = g->f[k].w, h = g->f[k].h, sd = g->f[k].stride, ga = g->glb ? g->alpha : 255; int X = g->x, Y = g->y, z = order[o]; const uint8_t *px = g->px[k];
             if (g->dpid) {
                 uint32_t gen = g->dgen; if (dir[z].gen != gen) { if (dir[z].p) munmap(dir[z].p, dir[z].len); dir[z].p = 0; char pa[64]; snprintf(pa, sizeof pa, "/proc/%u/fd/%u", g->dpid, g->dfd); int q = open(pa, O_RDONLY | O_CLOEXEC); void *a = q < 0 ? MAP_FAILED : mmap(0, g->dlen, PROT_READ, MAP_SHARED, q, 0); if (q >= 0) close(q); if (a != MAP_FAILED) { dir[z].p = a; dir[z].len = g->dlen; } dir[z].gen = gen; }
                 if (dir[z].p) px = dir[z].p;
             }
             if (!w || !ga || X < 0 || Y < 0) continue;
+            if (g->f[k].fmt == 3) continue;
             for (uint32_t y = 0; y < h && y + (uint32_t)Y < H; y++) {
+                if (lv && !over[y + (uint32_t)Y]) continue;
                 uint32_t *d = out + (y + (uint32_t)Y) * W + X;
                 if (g->f[k].fmt == 2) {
                     const uint8_t *l = px + y * sd, *c = px + g->f[k].uv + y / 2 * sd;
@@ -146,19 +184,22 @@ int main(void) {
             g->shown = g->pushes;
         }
         uint32_t br = G[7].pad[0] ? G[7].pad[0] : 100; br = 25 + br * 75 / 100;       /* the menu's brightness: 10 % is still readable */
-        if (br < 100) for (int i = 0; i < W * H; i++) { uint32_t q = out[i]; if (q) out[i] = ((q >> 16 & 255) * br / 100) << 16 | ((q >> 8 & 255) * br / 100) << 8 | (q & 255) * br / 100; }
-        for (int y = 0; y < H; y++) if ((chg[y] = !fresh || memcmp(out + y * W, was + y * W, W * 4))) memcpy(was + y * W, out + y * W, W * 4);      /* only lines that changed go to the card */
+        if (br < 100) for (int i = 0; i < W * H; i++) { if (lv && !over[i / W]) { i += W - 1; continue; } uint32_t q = out[i]; if (q) out[i] = ((q >> 16 & 255) * br / 100) << 16 | ((q >> 8 & 255) * br / 100) << 8 | (q & 255) * br / 100; }
+        for (int y = 0; y < H; y++) if (lv && !over[y]) chg[y] = 1, was[y * W] = 0x01020304; else if ((chg[y] = !fresh || memcmp(out + y * W, was + y * W, W * 4))) memcpy(was + y * W, out + y * W, W * 4);      /* only lines that changed go to the card */
         fresh = 1;
-        if (own) { for (int y = 0; y < H; y++) if (chg[y]) memcpy(m + (uint32_t)y * fx.line_length, out + y * W, W * 4); }
+#define DIM(d, n) if (br < 100) for (int i = 0; i < (n); i++) { uint32_t q = (d)[i]; (d)[i] = ((q >> 16 & 255) * br / 100) << 16 | ((q >> 8 & 255) * br / 100) << 8 | (q & 255) * br / 100; }
+        if (own) { for (int y = 0; y < H; y++) if ((ch[y] = chg[y]) && lv && !over[y]) { live_row(&Lo, lv, lp, lh, y, (uint32_t *)(void *)(m + (uint32_t)y * fx.line_length)); DIM((uint32_t *)(void *)(m + (uint32_t)y * fx.line_length), W) } else if (chg[y]) memcpy(m + (uint32_t)y * fx.line_length, out + y * W, W * 4); }
         else for (int y = 0; y < sh; y++) {
-            float q = ((float)y + .5f) * sc - .5f; if (q < 0) q = 0; int yi = (int)q; uint32_t yf = (uint32_t)((q - (float)yi) * 256); if (yi > H - 2) { yi = H - 2; yf = 256; } if (!chg[yi] && !chg[yi + 1]) continue;
-            const uint32_t *a = out + yi * W, *b = a + W; uint32_t *d = (uint32_t *)(void *)(m + (uint32_t)y * fx.line_length);
+            float q = ((float)y + .5f) * sc - .5f; if (q < 0) q = 0; int yi = (int)q; uint32_t yf = (uint32_t)((q - (float)yi) * 256); if (yi > H - 2) { yi = H - 2; yf = 256; }
+            if (lv && !over[yi] && !over[yi + 1]) { uint32_t *d = (uint32_t *)(void *)(m + (uint32_t)y * fx.line_length); live_row(&Lw, lv, lp, lh, y, d); DIM(d, Lw.n) ch[y] = 1; continue; }
+            if (lv) for (int i = 0; i < 2; i++) if (!over[yi + i]) live_row(&Lo, lv, lp, lh, yi + i, out + (yi + i) * W);
+            if (!chg[yi] && !chg[yi + 1]) continue;
+            ch[y] = 1; const uint32_t *a = out + yi * W, *b = a + W; uint32_t *d = (uint32_t *)(void *)(m + (uint32_t)y * fx.line_length);
             for (int x = 0; x < pw && x < sw; x++) {
                 uint32_t i = (uint32_t)xi[x], t = (uint32_t)xf[x], a0 = a[i], a1 = a[i + 1], b0 = b[i], b1 = b[i + 1]; if (a0 == a1 && a0 == b0 && a0 == b1) { d[x] = a0; continue; }
-#define MIX(p, q, t) ((((p) & 0xff00ff) * (256 - (t)) + ((q) & 0xff00ff) * (t)) >> 8 & 0xff00ff) | ((((p) & 0xff00) * (256 - (t)) + ((q) & 0xff00) * (t)) >> 8 & 0xff00)
                 uint32_t u = MIX(a0, a1, t), w = MIX(b0, b1, t); d[x] = MIX(u, w, yf);
             }
         }
-        ioctl(fb, FBIOPAN_DISPLAY, &v);
+        FLUSH()
     }
 }
