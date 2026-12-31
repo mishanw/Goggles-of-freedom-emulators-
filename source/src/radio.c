@@ -309,7 +309,7 @@ static int radio_main(void) {
         if (f[0].revents) asked(l);
         if (sender >= 0) {
             if (send_new) { send_new = 0; seq = 0; rec_i = 0; sent = 0; due = now(); out_n = out_at = 0; }
-            for (int k = 0; k < 8 && waiting(11) && now() >= due; k++) { if (out_at == out_n) { if (now() - due > .036) due = now(); due += .0015 * next_record(); sent++; } out_at += give(11, out + out_at, (uint32_t)(out_n - out_at)); }       /* nobody collects: it waits */
+            for (int k = 0; k < 8 && waiting(11) && now() >= due; k++) { if (out_at == out_n) { if (now() - due > .25) due = now(); due += .0015 * next_record(); sent++; } out_at += give(11, out + out_at, (uint32_t)(out_n - out_at)); }       /* nobody collects: it waits. Up to a quarter of a second is made up for: drawing the window can hold the whole emulator that long */
         }
     }
 }

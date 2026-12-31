@@ -85,6 +85,7 @@ class Emu:
             self.adb = 0
             for p in range(5555, 5586, 2):                      # where the adb program looks for emulators; this computer only
                 with socket.socket() as k:
+                    if not WIN: k.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)      # as QEMU does: a port that was closed a moment ago is free
                     try: k.bind(('127.0.0.1', p)); self.adb = p; break
                     except OSError: pass
             if self.adb: a += ['-chardev', f'socket,id=adb,host=127.0.0.1,port={self.adb},server=on,wait=off', '-device', 'virtio-serial-pci,id=adbbus,max_ports=2', '-device', 'virtserialport,bus=adbbus.0,nr=1,chardev=adb,name=adb']

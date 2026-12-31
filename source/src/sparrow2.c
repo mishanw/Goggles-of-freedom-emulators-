@@ -103,8 +103,8 @@ static void *host(void *arg) {                          /* everything the host a
             else { *mail_end = m; mail_end = &m->next; answer(seq, 0, len, NULL, 0); pthread_cond_broadcast(&cv); }
             pthread_mutex_unlock(&mu);
         } else if (cmd == 2) {
-            const uint32_t gone = ntohl(p.a); pthread_mutex_lock(&mu); int st = 0; for (struct urb **q = &waiting; *q; q = &(*q)->next) if ((*q)->seq == gone) { struct urb *u = *q; *q = u->next; free(u); st = -ECONNRESET; break; }
-            struct pdu r = { .cmd = htonl(4), .seq = p.seq, .a = htonl((uint32_t)st) }; all(f, &r, sizeof r, 1); pthread_mutex_unlock(&mu);
+            const uint32_t gone = ntohl(p.a); pthread_mutex_lock(&mu); for (struct urb **q = &waiting; *q; q = &(*q)->next) if ((*q)->seq == gone) { struct urb *u = *q; *q = u->next; free(u); answer(gone, -ECONNRESET, 0, NULL, 0); break; }
+            struct pdu r = { .cmd = htonl(4), .seq = p.seq }; all(f, &r, sizeof r, 1); pthread_mutex_unlock(&mu);
         } else break;
     }
     return NULL;
