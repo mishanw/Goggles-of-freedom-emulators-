@@ -44,7 +44,7 @@ static cv_t C[2], *c = C; static uint8_t desc[2][0x330]; static void *disp; stat
 
 /* ---- the entries of the mods ---- */
 static struct { char id[96], label[96], sub[160]; } E[32]; static int ne, mods;
-static int g2;                                          /* Goggles 2: a touchpad and one button, another list of settings */
+static int g2, pd;                                      /* Goggles 2: a touchpad and one button, another list of settings */
 static void menu_load(void) {
     FILE *f = mods ? fopen(g2 ? "/data/tinkerglass/current/menu" : "/vendor/tinkerglass/current/menu", "r") : NULL; char l[1024]; ne = 0;
     while (f && fgets(l, sizeof l, f) && ne < 32) {
@@ -244,7 +244,7 @@ static void home(void) {
     telemetry("battery_charge", b, sizeof b); time_t t = time(NULL); struct tm m; gmtime_r(&t, &m); char s[128]; snprintf(s, sizeof s, "Goggles %s    %02d:%02d UTC", b, m.tm_hour, m.tm_min); g_text(c, &F25, W - 40 - g_width(&F25, s), 24, s, WHITE);
     if (view == HOME && *live) { int w = g_width(&F25, live); g_box(c, (W - w) / 2 - 24, 14, w + 48, 46, 8, 0xc0242629u); g_text(c, &F25, (W - w) / 2, 22, live, GREEN); }
     else if (view == HOME && !chip) {
-        g_box(c, 1160, 712, 632, 130, 8, 0xe0242629u); g_text(c, &F25, 1190, 734, "No aircraft connected.", WHITE); g_text(c, &F25, 1190, 774, g2 ? "Click here, or swipe right for the menu." : "Click here or press OK for the menu.", WHITE);
+        g_box(c, 1160, 712, 632, 130, 8, 0xe0242629u); g_text(c, &F25, 1190, 734, "No aircraft connected.", WHITE); g_text(c, &F25, 1190, 774, pd ? "Click here, or swipe right for the menu." : "Click here or press OK for the menu.", WHITE);
         g_box(c, 1160, 852, 632, 62, 8, 0xe02c3034u); opt(T[0].opt, T[0].val, b, sizeof b); g_text(c, &F25, 1190, 868, b, ORANGE);
     }
 }
@@ -287,10 +287,10 @@ static int own_tab(void) { if (tabs[tab] != 5) return 0; const char *i = find("c
 enum { K_BACK = 158, K_OK = 28, K_UP = 108, K_DOWN = 103, K_LEFT = 106, K_RIGHT = 105 };
 static void key(int k) {
     if (view == HOME) {
-        if ((k == K_OK && !g2) || k == K_RIGHT) { menu_load(); view = MENU; inside = 0; show_tab(nt == 5 && n3); }
+        if ((k == K_OK && !pd) || k == K_RIGHT) { menu_load(); view = MENU; inside = 0; show_tab(nt == 5 && n3); }
         else if (k == K_UP) { view = CAMERA; depth = 0; strcpy(S[0].page, "Camera Settings"); first(); }
         else if (k == K_DOWN) { view = QUICK; qsel = 0; }
-        else if (k == (g2 ? K_BACK : K_LEFT) && mods) { menu_load(); const char *i = find("core.settings"); if (i) launch(i); }
+        else if (k == (pd ? K_BACK : K_LEFT) && mods) { menu_load(); const char *i = find("core.settings"); if (i) launch(i); }
         return;
     }
     if (k == K_BACK) { back(); return; }
@@ -336,7 +336,8 @@ static int input_named(const char *want) {
 }
 int main(void) {
     static struct { const char *n; void *a, *d, *r; } devs[3] = { { "/dev/ion0", (void *)main, (void *)main, 0 }, { "/dev/dji_display", (void *)main, (void *)main, 0 } };
-    uint32_t zero = 0; void *ion, *dev; int8_t pl; g2 = is_g2(); if (g2) { T = T2; NT = sizeof T2 / sizeof T2[0]; gui = 5; } pl = gui; mods = getenv("TG_EXPECT") != NULL;
+    uint32_t zero = 0; void *ion, *dev; int8_t pl; g2 = is_g2(); pd = has_pad(); if (g2) { T = T2; NT = sizeof T2 / sizeof T2[0]; gui = 5; } pl = gui; mods = getenv("TG_EXPECT") != NULL;
+    if (is_int()) { nt = getenv("TG_EXPECT") ? 5 : 4; T[item("About", "Device")].opt = "Goggles Integra emulator"; T[item("Control", "Invert Horizontal Swipe")].page = "-"; }      /* DJI's manual for the Integra names no More menu, and there is no touchpad */
     n3 = is_n3(); if (n3) { T = TN; NT = sizeof TN / sizeof TN[0]; nt = 4; if (mods) { nt = 5; tabs[0] = 5; for (int i = 1; i < 5; i++) tabs[i] = i - 1; } }
     if (duss_hal_initialize(devs) || duss_hal_device_open("/dev/ion0", &zero, &ion) || duss_hal_device_open("/dev/dji_display", &zero, &dev) || duss_hal_display_open(dev, &disp, 0)) return 3;
     for (int t = 0; duss_hal_display_aquire_plane(disp, 1, &pl); t++) { if (t > 50) return 4; usleep(100000); }
@@ -347,12 +348,12 @@ int main(void) {
     uint8_t bl[24] = { 1 }; U32(bl, 4) = 255; bl[9] = 5; duss_hal_display_plane_blending_set(disp, gui, bl);
     int p = open(PL_PATH, O_RDWR | O_CLOEXEC); if (p >= 0) { G = mmap(0, sizeof(plane_t) * PL_N, PROT_READ | PROT_WRITE, MAP_SHARED, p, 0); if (G == MAP_FAILED) G = NULL; close(p); }
     for (int i = 0; i < NT; i++) def[i] = T[i].val; load(); if (G) G[7].pad[0] = (uint8_t)T[item("Display", "Brightness")].val;
-    struct pollfd f[3] = { { open("/dev/input/event0", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { open(g2 ? "/dev/input/event7" : "/dev/input/event3", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { input_named(g2 ? "g3-mouse" : "ext_touch"), POLLIN, 0 } };
+    struct pollfd f[3] = { { open("/dev/input/event0", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { open(pd ? "/dev/input/event7" : "/dev/input/event3", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { input_named(pd ? "g3-mouse" : "ext_touch"), POLLIN, 0 } };
     static long root[512];                                  /* what the engine calls its root: mods only pass it on */
     int tx = 0, ty = 0, moved = 0, touched = 0; menu_load(); view = MENU; show_tab(nt == 5 && n3); draw();      /* the menu is open from the start, so that nobody takes the home screen for a fault */
     for (int round = 0;; round++) {
         int dirty = 0; struct input_event e; poll(f, 3, 50);
-        for (int i = 0; i < 2; i++) while (read(f[i].fd, &e, sizeof e) == sizeof e) { int k = g2 ? i ? pad(&e) : e.type == EV_KEY && e.value == 1 && e.code == G2_BACK ? K_BACK : 0 : e.type == EV_KEY && e.value == 1 ? e.code : 0; if (k) { key(k); dirty = 1; } }
+        for (int i = 0; i < 2; i++) while (read(f[i].fd, &e, sizeof e) == sizeof e) { int k = pd ? i ? pad(&e) : e.type == EV_KEY && e.value == 1 && e.code == G2_BACK ? K_BACK : 0 : e.type == EV_KEY && e.value == 1 ? e.code : 0; if (k) { key(k); dirty = 1; } }
         while (read(f[2].fd, &e, sizeof e) == sizeof e) if (e.type == EV_ABS) {
             if (e.code == ABS_MT_POSITION_X) { tx = e.value; moved = 1; } else if (e.code == ABS_MT_POSITION_Y) { ty = e.value; moved = 1; }
             else if (e.code == ABS_MT_TRACKING_ID && e.value < 0) dirty |= point(tx, ty, 1);

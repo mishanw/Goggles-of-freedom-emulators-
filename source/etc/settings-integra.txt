@@ -1,0 +1,19 @@
+# The build number the goggles say they have (ro.dji.build.version). Nobody has published the Integra's:
+# the usual one here is a guess, taken from Goggles 2 with the same Android build (39158).
+# If your mod checks it and you know the right one, put it here, for example:  build = 10.00.81.98
+build =
+
+# yes: the adb program of this computer can reach the pretend goggles, and nothing outside this computer can
+adb = no
+
+# yes: time in the goggles runs slowly, so that heavy video programs keep up. Everything then takes several times longer.
+slow = no
+
+# Live video in the goggles, shown where DJI's own live picture would be:
+#   open58          the picture of Open58 (analog or HDZero): start Open58 and watch a channel, it comes by itself
+#   window NAME     a window with NAME in its title, for example the app of an HDMI capture device
+#   screen          the whole main screen
+#   camera NAME     a capture device by its name (needs ffmpeg)
+#   off             none
+# While the goggles run, type the same after the word live, for example:  live window OBS
+live = open58

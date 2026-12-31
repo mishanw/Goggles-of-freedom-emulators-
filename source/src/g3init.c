@@ -196,7 +196,7 @@ out: close(fd);
 
 /* ---- the buttons: event0 (BACK, OK) and event3 (joystick) as on the goggles; the emulator's keyboard feeds them ---- */
 #define MAXDEV 9
-static int v2; static int g_keyfd[MAXDEV] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 }, g2, ndev = 7;        /* g2: Goggles 2, with one button and a touchpad */
+static int v2; static int g_keyfd[MAXDEV] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 }, g2, pad2, ndev = 7;        /* g2: Goggles 2 or Integra; pad2: Goggles 2, with one button and a touchpad */
 static const struct { int from, dev, code; } KEYS[] = { { KEY_ESC, 0, 158 }, { KEY_BACKSPACE, 0, 158 }, { KEY_ENTER, 0, 28 }, { KEY_UP, 3, 108 },
     { KEY_DOWN, 3, 103 }, { KEY_LEFT, 3, 106 }, { KEY_RIGHT, 3, 105 } };
 static void axes(int fd, int lo, int hi, int slots) {
@@ -205,13 +205,13 @@ static void axes(int fd, int lo, int hi, int slots) {
     for (int k = 0; k < 4; k++) { struct uinput_abs_setup a = { .code = (uint16_t)ax[k].c, .absinfo = { .minimum = ax[k].lo, .maximum = ax[k].hi } }; ioctl(fd, UI_SET_ABSBIT, ax[k].c); ioctl(fd, UI_ABS_SETUP, &a); }
 }
 static void buttons_make(void) {
-    static const char *const name2[] = { "gpio_keys", "g3-unused1", "g3-unused2", "g3-unused3", "g3-unused4", "g3-unused5", "g3-unused6", "cyttsp5_mt", "g3-mouse" }; if (g2) ndev = 9; if (v2) ndev = 1;
+    static const char *const name2[] = { "gpio_keys", "g3-unused1", "g3-unused2", "g3-unused3", "g3-unused4", "g3-unused5", "g3-unused6", "cyttsp5_mt", "g3-mouse" }; if (pad2) ndev = 9; if (v2) ndev = 1;
     static const char *const name[] = { "gpio-keys", "g3-unused1", "g3-unused2", "omc_keys", "ext_touch", "ext_key", "wheel_keys" };      /* the last three: a motion controller; the mouse moves its pointer */
     for (int i = 0; i < ndev; i++) {
         int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC); if (fd < 0) { say("uinput: %s", strerror(errno)); return; }
         ioctl(fd, UI_SET_EVBIT, EV_KEY);
         static const int cv[] = { 200, 205, 206, 207, 208, 209 }, c0[] = { 158, 28 }, c3[] = { 108, 103, 106, 105 };
-        if (g2) { if (i == 7) axes(fd, 0, PAD_MAX, 10); else if (i == 8) axes(fd, -10000, 10000, 2); else ioctl(fd, UI_SET_KEYBIT, i ? 240 : G2_BACK); }
+        if (pad2) { if (i == 7) axes(fd, 0, PAD_MAX, 10); else if (i == 8) axes(fd, -10000, 10000, 2); else ioctl(fd, UI_SET_KEYBIT, i ? 240 : G2_BACK); }
         else if (v2) for (int k = 0; k < 6; k++) ioctl(fd, UI_SET_KEYBIT, cv[k]);
         else if (i == 0) for (int k = 0; k < 2; k++) ioctl(fd, UI_SET_KEYBIT, c0[k]);
         else if (i == 3) for (int k = 0; k < 4; k++) ioctl(fd, UI_SET_KEYBIT, c3[k]);
@@ -220,7 +220,7 @@ static void buttons_make(void) {
         } else if (i == BT_MOTION_KEY) ioctl(fd, UI_SET_KEYBIT, 158);
         else if (i == BT_WHEEL) { static const int cw[] = { 104, 109, 102, 107, 333, 335, 336 }; for (int k = 0; k < 7; k++) ioctl(fd, UI_SET_KEYBIT, cw[k]); }
         else ioctl(fd, UI_SET_KEYBIT, 240);
-        struct uinput_setup u = { .id = { .bustype = BUS_VIRTUAL, .vendor = 1, .product = (uint16_t)(i + 1) } }; snprintf(u.name, sizeof u.name, "%s", (g2 ? name2 : name)[i]);
+        struct uinput_setup u = { .id = { .bustype = BUS_VIRTUAL, .vendor = 1, .product = (uint16_t)(i + 1) } }; snprintf(u.name, sizeof u.name, "%s", (pad2 ? name2 : name)[i]);
         ioctl(fd, UI_DEV_SETUP, &u); if (ioctl(fd, UI_DEV_CREATE)) say("uinput create: %s", strerror(errno));
         g_keyfd[i] = fd;
     }
@@ -248,10 +248,10 @@ static void *buttons_run(void *x) {
     struct input_event e; bt_t m;
     for (;;) {
         poll(pf, 2, -1);
-        if (pf[1].revents && read(pf[1].fd, &m, sizeof m) == sizeof m) { if (m.dev == BT_GESTURE) { if (g2) gesture(m.code); } else out(g2 && m.dev == BT_TOUCH ? 8 : m.dev, m.type, m.code, m.value); }
+        if (pf[1].revents && read(pf[1].fd, &m, sizeof m) == sizeof m) { if (m.dev == BT_GESTURE) { if (pad2) gesture(m.code); } else out(pad2 && m.dev == BT_TOUCH ? 8 : m.dev, m.type, m.code, m.value); }
         if (!pf[0].revents) continue; if (read(fd, &e, sizeof e) != sizeof e) return NULL;
         if (e.type != EV_KEY) continue;
-        if (g2) {
+        if (pad2) {
             static const int k2[] = { KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_ENTER }; for (int i = 0; i < 5; i++) if (e.value == 1 && e.code == k2[i]) gesture(i);
             if (e.value == 1 && e.code == KEY_TAB) gesture(G_TWO);
             if (e.code == KEY_SPACE && e.value != 2) {      /* a finger that rests on the touchpad */
@@ -368,12 +368,12 @@ int main(void) {
     mkdir("/dev/socket", 0755); if (!is_v2()) mkdir("/dev/__properties__", 0755);      /* Android 6 makes a file of that name */
      mkdir("/dev/usb-ffs", 0755); mkdir("/dev/bus", 0755); mkdir("/dev/bus/usb", 0755);
     symlink("/proc/self/fd", "/dev/fd");
-    g2 = is_g2(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
+    g2 = is_g2(); pad2 = has_pad(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", is_int() ? "Integra" : g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
     mount("tmpfs", "/tmp", "tmpfs", 0, "mode=1777");
     if (g2) modules("/system/lib/modules/order-usb");         /* before /sys is put together: the pretend radio's USB socket has to be in it */
     sys_make(); buttons_make(); modules("/system/lib/modules/order"); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
-    if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 */
+    if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); if (!is_int()) pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 and the Integra: on the Integra that memory reads 0, so a mod with another model's address finds nothing there */
     /* that file is no real memory, so the list of memory names only what the file has, all of it taken: Analog 0.9 looks for free memory there, maps it from /dev/mem and would run off the file's end */
     if (mem >= 0) { int m = open("/dev/g3/iomem", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0444); if (m >= 0) { dprintf(m, "00000000-03ffffff : System RAM\n  00000000-03ffffff : reserved\n"); close(m); if (mount("/dev/g3/iomem", "/proc/iomem", NULL, MS_BIND, NULL)) say("iomem: %s", strerror(errno)); } }
     const char *dv[] = { g2 || v2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display", "/dev/vdec0" }; for (int i = 0; i < 3 - v2; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));
@@ -400,6 +400,10 @@ int main(void) {
     char *fw = strstr(cmdline, "g3.fw="); if (fw && !strncmp(fw + 6, "01.14", 5) && g2) {        /* the other firmware mods are made for; only its numbers differ in here */
         static const char *const v[][2] = { { "10.00.81.84", "10.00.81.97" }, { "01.12.0000", "01.14.0000" } }; for (int i = 0; i < 2; i++) { char *q = strstr(props, v[i][0]); if (q) memcpy(q, v[i][1], strlen(v[i][1])); }
         int f = open("/tmp/.build.prop", O_WRONLY | O_CREAT | O_CLOEXEC, 0644); if (f >= 0) { (void)!write(f, props, strlen(props)); close(f); mount("/tmp/.build.prop", "/system/build.prop", NULL, MS_BIND, NULL); }
+    }
+    char *bn = strstr(cmdline, "g3.build="), *at_ = strstr(props, "ro.dji.build.version="); if (bn && at_) {       /* settings.txt: the build number a mod asks for */
+        char rest[4096]; bn += 9; snprintf(rest, sizeof rest, "%s", at_ + strcspn(at_, "\n")); at_ += 21; snprintf(at_, sizeof props - (size_t)(at_ - props), "%.*s%s", (int)strcspn(bn, " \n"), bn, rest);
+        int f = open("/tmp/.build.prop", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644); if (f >= 0) { (void)!write(f, props, strlen(props)); close(f); mount("/tmp/.build.prop", "/system/build.prop", NULL, MS_BIND, NULL); }
     }
     for (char *l = strtok_r(props, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) { char *e = strchr(l, '='); if (e) { *e = 0; prop_put(l, e + 1); } }
     if (v2 && strstr(cmdline, "g3.mode=fpv")) { prop_put("dji.glasses_wm150_service", "0"); prop_put("dji.glasses_service", "1"); }

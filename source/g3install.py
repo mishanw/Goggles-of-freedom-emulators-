@@ -4,8 +4,8 @@ usage: g3install.py OUT_FOLDER ZIP... [mod,mod,...]     g3emu.py uses it by itse
 import hashlib, io, json, os, re, sys, tarfile, zipfile
 ONE = re.compile(r'[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*')
 class Bad(Exception): pass
-HERE = os.path.dirname(os.path.abspath(__file__)); MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; G2, N3 = MODEL == 'g2', MODEL == 'n3'
-PLAT, GOGGLES = dict(g2=('zv900', 'Goggles 2'), n3=('zv300', 'Goggles N3')).get(MODEL, ('zv902', 'Goggles 3'))
+HERE = os.path.dirname(os.path.abspath(__file__)); MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; G2, N3 = MODEL in ('g2', 'integra'), MODEL == 'n3'
+PLAT, GOGGLES = dict(g2=('zv900', 'Goggles 2'), n3=('zv300', 'Goggles N3'), integra=('zv901', 'Goggles Integra')).get(MODEL, ('zv902', 'Goggles 3'))
 def core(i): return i.startswith('core.')
 def clean(s): return re.sub(r'[\t\r\n]', ' ', s if isinstance(s, str) else json.dumps(s))
 def read(paths):

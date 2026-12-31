@@ -42,6 +42,7 @@ SLOW = '''- It runs in the slow mode on every Mac, as on Windows and Linux: thes
 fast = 'V2' not in title and 'HDZero' not in title; HZ = 'HDZero' in title; files = {'HDZero Goggle': 'goggle', 'HDZero Goggle 2': 'goggle2', 'HDZero BoxPro': 'boxpro'} if HZ else {'': 'ascent' if brand else ''}
 first = 'START HDZero Goggle.command' if HZ else 'START.command'
 start = swap(START, ('@FILE@', first), ('@GB@', '2' if brand else '4'), ('@MB@', '100' if brand else '350' if 'V2' in title else '530'), ('@FROM@', 'Ubuntu' if brand else 'Google and Ubuntu'), ('@FASTTOO@', 'the fast mode, ' if fast else ''), ('@SPEED@', FAST if fast else SLOW), ('@LOG@', 'my-goggles' + ('/goggle' if HZ else '/ascent' if brand else '')))
+if 'Integra' in title: start = swap(start, ("NEW. It started on GitHub's own Macs (M1, macOS 15 and 26), with its window and a picture, in the slow mode.\nNot tried on a Mac yet: the fast mode, clicking, mods and live video.", "NEW, and this one has not been tried on a Mac at all. Our Goggles 2 emulator, which it is made from, started on\nGitHub's own Macs (M1, macOS 15 and 26) in the slow mode."))
 if HZ: start = start.replace('4. A window', '   There is one START file each for HDZero Goggle, Goggle 2 and BoxPro.\n4. A window')
 def readme(t):
     t = t.replace('\r\n', '\n')

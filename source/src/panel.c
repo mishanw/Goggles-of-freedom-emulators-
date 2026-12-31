@@ -75,7 +75,7 @@ static void strip_draw(void) {
         if (fx0 >= 0) g_disc(c, (float)fx0 * k, (float)fy0 * k, 13 * k, 0xffffcc00u); else if (down[B_OK]) g_disc(c, CX * k, CY * k, 13 * k, 0xffffcc00u); else { g_mid(c, f, N(CX), N(CY) - f->h, "drag: swipe", 0xffb4bcc3u); g_mid(c, f, N(CX), N(CY), "click: tap, OK", 0xffb4bcc3u); }
         goto rest;
     }
-    g_mid(c, f, N(CX), N(16), is_n3() ? "5D button" : v2 ? "Joystick" : "Multifunction button", 0xffffffffu);
+    g_mid(c, f, N(CX), N(16), is_n3() || is_int() ? "5D button" : v2 ? "Joystick" : "Multifunction button", 0xffffffffu);
     g_disc(c, CX * k, CY * k, (BR + 4) * k, 0xff0c0d0fu); g_disc(c, CX * k, CY * k, BR * k, 0xff3b4046u);
     for (int j = N(CY - BR); j < N(CY + BR); j++) for (int i = N(CX - BR); i < N(CX + BR); i++) { float x = (float)i / k, y = (float)j / k, a = x - CX, b = y - CY; if (a * a + b * b > (BR - 1) * (BR - 1)) continue; int h = hit(x, y); if (h >= 0 && h < 4 && down[h]) c->p[j * c->w + i] = 0xffb08c00u; else if (fabsf(fabsf(a) - fabsf(b)) < 1.4f) c->p[j * c->w + i] = 0xff24272bu; }
     static const int dx[] = { 0, 1, 0, -1 }, dy[] = { -1, 0, 1, 0 }; for (int i = 0; i < 4; i++) g_arrow(c, (float)(CX + 78 * dx[i]) * k, (float)(CY + 78 * dy[i]) * k, 14 * k, i, 0xffffffffu);
@@ -121,7 +121,7 @@ static void button(int b, int v) { down[b] = v;
     if (B[b].dev >= 0) { ev(B[b].dev, EV_KEY, B[b].code, v); ev(B[b].dev, EV_SYN, 0, 0); } else held = v ? now() : 0; }
 
 int main(void) {
-    g2 = is_g2(); v2 = is_v2(); if (v2) { static const int c[] = { 206, 208, 205, 207, 209, 200 }; for (int i = 0; i < 6; i++) { B[i].dev = BT_KEYS; B[i].code = c[i]; } }
+    g2 = has_pad(); v2 = is_v2(); if (v2) { static const int c[] = { 206, 208, 205, 207, 209, 200 }; for (int i = 0; i < 6; i++) { B[i].dev = BT_KEYS; B[i].code = c[i]; } }
     int fb = -1; while ((fb = open("/dev/fb0", O_RDWR)) < 0) usleep(200000);
     struct fb_var_screeninfo v; struct fb_fix_screeninfo fx; ioctl(fb, FBIOGET_VSCREENINFO, &v); ioctl(fb, FBIOGET_FSCREENINFO, &fx);
     /* the picture is put together in m and written to the card in runs of changed lines: writing into the card's mapped memory costs a page fault for every 4 KB of every picture */

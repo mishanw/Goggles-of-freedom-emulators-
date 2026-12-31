@@ -1,6 +1,6 @@
 # Goggles of Freedom: emulators and tools
 
-**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3 and now [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
+**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3, Integra and [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
 
 **Tools:** [Black Hole Tools](Black%20Hole%20Tools/) and the [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) for recordings, logs and antennas, [further down](#tools).
 
@@ -17,13 +17,14 @@ The newest version for each pair of DJI goggles, each in its own folder:
 | [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%209.zip) | [Mac](Goggles%203/Goggles%203%20Emulator%20-%20Mac%20-%20Update%209.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%209.zip) | Update 9: Themes and the newest Analog mod run, memory like real goggles; OpenIPC, Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Mac](Goggles%202/Goggles%202%20Emulator%20-%20Mac%20-%20Update%207.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, live video, pretend radio | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Mac](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Mac%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
+| [Goggles Integra](Goggles%20Integra/) (new, first version) | [Windows](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](Goggles%20Integra/Goggles%20Integra%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, live video; for people who port mods, no mod tried in it yet | [readme](source/integra/README.md) |
 | [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Mac](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Mac%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows, `bash START.command` in Terminal on a Mac, or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
 
 ### Mac versions (new, please try them)
 
-All six started on GitHub's own Macs (M1, macOS 15 and 26), drew their picture and came back after a pulled battery. Those Macs can't run the fast mode, so **the fast mode, clicking and live video have not been tried on a Mac.** Please tell us what happens, good or bad.
+All except the Integra one started on GitHub's own Macs (M1, macOS 15 and 26), drew their picture and came back after a pulled battery. Those Macs can't run the fast mode, so **the fast mode, clicking and live video have not been tried on a Mac.** Please tell us what happens, good or bad.
 
 - **Apple chip, macOS 15 or newer:** the goggles' programs run on the Mac's own processor. Naco found that this works: Goggles 2 started in 3 seconds. If it fails, the emulator changes to the slow mode by itself. FPV Goggles V2 and HDZero always use the slow mode.
 - **Before the first start:** [Homebrew](https://brew.sh). The emulator then gets QEMU with it, after asking you.
@@ -55,6 +56,17 @@ Open [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv) from the goggl
 - PC Display and other mods can now show H.265 video too, through the pretend video chip.
 
 **Other people's projects**, with links and credit: [RELATED.md](RELATED.md). Lots of people are at it.
+
+### Goggles Integra (new, first version)
+
+![The menu of the Goggles Integra emulator](source/integra/emulator-overview.png)
+
+Made from our Goggles 2 emulator, because the Integra has the same kind of radio (Pigeon), the same screen and the same Android inside. It has the 5D button instead of a touchpad.
+
+- Confirmed on a real Integra by [OpenDJI](https://github.com/LAP87/OpenDJI): model name, Android build, firmware 01.11, kind of radio.
+- **Guessed, as on other goggles:** the build number, the codes the buttons send, where mods install, how the radio answers. [The whole list](source/integra/README.md#what-is-confirmed-and-what-is-a-guess)
+- **A radio image made for Goggles 2 can't be expected to work on a real Integra**: its files are locked with another key. That does not show here.
+- Started and tested on Linux only. No mod has been tried in it yet.
 
 ### FPV Goggles V2 (new)
 
@@ -120,7 +132,7 @@ The goggles can show a live picture that your computer receives: from [Open58](h
 - There is no real radio and no Wi-Fi chip. On Goggles 3 the radio and the video chip are pretended (your computer decodes the video). Heat can't be shown.
 - Everything is several times slower than on real goggles.
 - An early Goggles 3 version opened on a real Windows PC. The Windows zips here have only been tried on Linux with Wine.
-- Goggles 2 and N3 were never compared with real ones. Their readmes say what is confirmed and by whom.
+- Goggles 2, N3 and Integra were never compared with real ones. Their readmes say what is confirmed and by whom.
 
 The emulators' code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.
 

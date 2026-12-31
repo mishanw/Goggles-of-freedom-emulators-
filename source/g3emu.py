@@ -3,7 +3,7 @@ import hashlib, json, os, re, shlex, shutil, socket, struct, subprocess, sys, ta
 WIN = os.name == 'nt' or bool(os.environ.get('G3_AS_WINDOWS'))         # no unix sockets, no Linux disk tools: network ports on this computer only, and a tar file as the inbox
 MAC = sys.platform == 'darwin' or bool(os.environ.get('G3_AS_MAC')); TAR = WIN or MAC       # a Mac: sockets as on Linux, but none of Linux's disk tools
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; NAME = 'FPV Goggles V2' if MODEL == 'v2' else 'Goggles ' + MODEL[1]; UPDATE = open(os.path.join(HERE, 'UPDATE')).read().strip() if os.path.exists(os.path.join(HERE, 'UPDATE')) else '?'
+MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; G2 = MODEL in ('g2', 'integra'); NAME = {'v2': 'FPV Goggles V2', 'n3': 'Goggles N3', 'integra': 'Goggles Integra'}.get(MODEL, 'Goggles ' + MODEL[1:]); UPDATE = open(os.path.join(HERE, 'UPDATE')).read().strip() if os.path.exists(os.path.join(HERE, 'UPDATE')) else '?'
 DISKS = os.path.join(HERE, 'disks')
 KEYS = dict(BACK='esc', OK='ret', TWO='tab', FINGER='spc', UP='up', DOWN='down', LEFT='left', RIGHT='right')
 
@@ -46,7 +46,7 @@ class Emu:
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
-            if not os.path.exists(f'{work}/{d}.img') or d in (('system', 'vendor') if MODEL == 'g2' else ('system',)) and self._older(): copy(f'{disks}/{d}.img', f'{work}/{d}.img')
+            if not os.path.exists(f'{work}/{d}.img') or d in (('system', 'vendor') if G2 else ('system',)) and self._older(): copy(f'{disks}/{d}.img', f'{work}/{d}.img')
         self.boots = 0
     def _older(self):
         """goggles made with an earlier emulator get its new system disk; it is never written to, mods and settings are on the others"""
@@ -226,7 +226,7 @@ class Emu:
         except subprocess.TimeoutExpired: pass
         self.power_cut()
 
-STAGE = '/data/tinkerglass/tmp/stage-0123456789abcdef'; TGD = ('/data' if MODEL == 'g2' else '/vendor') + '/tinkerglass/current/bin/tgd'
+STAGE = '/data/tinkerglass/tmp/stage-0123456789abcdef'; TGD = ('/data' if G2 else '/vendor') + '/tinkerglass/current/bin/tgd'
 def install(work, zips, want=None):
     """installs Tinkerglass and mods as its own installer does, and has them start at power-on"""
     import g3install
@@ -235,7 +235,7 @@ def install(work, zips, want=None):
     e.sh(f'mkdir -p {STAGE} && cp -r /tmp/inbox/. {STAGE}/ && chmod 755 {STAGE}/files/bin/tgd && sync', 120, True)
     r, out = e.sh(f'{STAGE}/files/bin/tgd commit {STAGE}', 120)
     if r: e.off(); raise SystemExit('Tinkerglass refused to install:\n' + out)
-    if MODEL == 'g2' and 'files/mods/sounds/sounds.so' in files: e.sh('f=/data/tinkerglass/config/sounds.conf; mkdir -p /data/tinkerglass/config; [ -e $f ] || printf "sound=Off\\nall=1\\n" > $f')       # as Tinkerglass's own installer does on Goggles 2
+    if G2 and 'files/mods/sounds/sounds.so' in files: e.sh('f=/data/tinkerglass/config/sounds.conf; mkdir -p /data/tinkerglass/config; [ -e $f ] || printf "sound=Off\\nall=1\\n" > $f')       # as Tinkerglass's own installer does on Goggles 2
     e.sh(f'{TGD} arm; sync', 60, True); e.off(); os.unlink(f'{work}/inbox.img')
 
 def install_v2(e, zips):
@@ -286,7 +286,7 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   radio                    what the pretend radio does; radio help says more (Goggles 2 only)
   cut                      pulls the battery and puts it back
   off                      switches off
-  anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if MODEL == 'g2' else ' (Goggles 2 only)\n  cut')
+  anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if G2 else ' (Goggles 2 and Integra only)\n  cut')
 if MODEL != 'v2' and not os.path.isdir(os.path.join(HERE, 'signals')): HELP = '\n'.join(l for l in HELP.splitlines() if 'live hdzero' not in l and 'live openipc' not in l)
 if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
@@ -308,7 +308,8 @@ def main():
     if s.get('adb') == 'yes': o.adb = True
     global CAREFUL
     if s.get('mac') == 'careful': CAREFUL = True
-    fw = (o.firmware or s.get('firmware', '')) if MODEL == 'g2' else ''; os.makedirs(o.work, exist_ok=True)
+    fw = (o.firmware or s.get('firmware', '')) if MODEL == 'g2' else ''; os.makedirs(o.work, exist_ok=True); build = s.get('build', '') if MODEL == 'integra' else ''
+    if build and not re.fullmatch(r'\d{1,3}(\.\d{1,3}){3}', build): print('settings.txt: build must look like 10.00.81.98, so the usual one is used.'); build = ''
     o.v2 = ' '.join(f'g3.{k}={v}' for k, v in (('mode', {'fpv': 'fpv'}.get(s.get('mode', ''))), ('radio', {'1.07': '1070', 'other': 'other'}.get(s.get('radio', ''))), ('fw', {'other': 'other'}.get(s.get('firmware', '')))) if v) if MODEL == 'v2' else ''
     zips = sorted(os.path.join(o.mods, f) for f in os.listdir(o.mods) if f.lower().endswith('.zip')) if o.mods and os.path.isdir(o.mods) else []
     if zips and MODEL != 'v2':
@@ -322,7 +323,7 @@ def main():
     size = (2400,1080) if o.big else None
     if native_view and not o.big:
         size = (1024 if o.no_window else 1280,576)
-    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb, memory=mb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
+    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else f'g3.build={build}' if build else o.v2, slow=o.slow, adb=o.adb, memory=mb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)

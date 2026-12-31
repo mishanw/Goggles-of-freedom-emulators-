@@ -1,11 +1,11 @@
 # Working on the emulator
 
-One source for every model. The file `MODEL` says which one is built: `g3`, `g2`, `n3` or `v2`.
+One source for every model. The file `MODEL` says which one is built: `g3`, `g2`, `n3`, `v2` or `integra` (Goggles 2 inside, with other buttons, names and menu).
 
 | Place | What |
 |---|---|
 | `README.md`, `win/`, `UPDATE` | Goggles 3: readme, Windows files, number of the last version given out |
-| `g2/`, `n3/` | the same for Goggles 2 and Goggles N3 |
+| `g2/`, `n3/`, `integra/` | the same for Goggles 2, Goggles N3 and Goggles Integra. `tests/integra.py` tests the last one |
 | `v2/` | FPV Goggles V2: the same, and its own programs (`v2/src`, 32-bit, `v2/build.sh`), WTFOS's programs (`v2/wtfos`) and `v2/setup.sh`. `tests/v2.py ZIP` tests a mod |
 | `src/`, `bin/` | the emulator's own programs and their builds (`build.sh`, Android NDK r27) |
 | `g3emu.py`, `g3install.py`, `g3setup.py`, `setup.sh`, `etc/` | shared by all models |
