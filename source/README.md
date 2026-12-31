@@ -70,6 +70,13 @@ With `live avatar` and `live ascent`, ffmpeg on this computer decodes the H.265 
 
 What it doesn't test: the mods' radio part, the programs they run on the radio's own processor (OpenOFDM and the fpvOS mod normally decode there; here their code for the main processor does it), finding a channel, and Avatar's calls back to the transmitter. The test signals are made by programs, not recorded; no real recording of these three was tried yet.
 
+**A pretend radio: Analog and OpenIPC from their own menus** (new in Update 7, Goggles 3). Until now, mods that load their own receiver into the goggles' main radio stopped there. Now they find a radio: a USB device made by a program, that starts the way the real one does, takes the mod's receiver, lets itself be tuned and sends samples. It holds none of DJI's software and doesn't run the mod's receiver either, it answers in its place.
+
+- `live openipc`: a made-up OpenIPC signal on channel 149 (5745 MHz). Put [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon)'s zip and a Tinkerglass newer than 0.4.0 into `mods`, have ffmpeg on this computer, then in the goggles: More, Falcon, OK. BACK ends it.
+- `live radio FILE`: any recording on the pretend radio, `.iq` or `.cs16`, on the frequency it was recorded on. For an analog one: More, Analog FPV, OK, let it search, pick the channel it found. `python3 tools/mkrec.py test.iq` (Linux) makes a test signal on R3.
+
+It goes 30 to 90 times slower than real. A search takes about half a minute. If it finds nothing, search again: some waits in the mods are too short for a slow computer.
+
 **What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). With `live signal`, a real recording of an analog drone was decoded by the Analog mod in the goggles. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
 
 ## What a pass means
@@ -77,7 +84,7 @@ What it doesn't test: the mods' radio part, the programs they run on the radio's
 **It means:** the mod's real program starts, draws, stops and leaves the start-up files alone; Tinkerglass goes back to the normal menu when a mod crashes or hangs; a dead battery in the middle of an install does not stop the next start.
 
 **It does NOT mean that a mod is safe on real goggles.** This is built from what the mods' authors wrote down about the goggles. It can't show:
-- anything the radio chip does: live radio, heat, transmit power. There is **no radio**; live video comes from outside, already decoded
+- anything the radio chip does: live radio, heat, transmit power. The radio is **pretended**: it always starts, never gets hot and hears a clean signal
 - mistakes in DJI's own programs, or how a mod's hooks fit into them. The menu here is a stand-in
 - the real flash memory, boot loader, and DJI's checks before Android starts
 - speed: the pretend processor is several times slower, so timing and delay mean nothing here
@@ -96,8 +103,9 @@ A **fail** is worth more than a pass: it is a reason not to install.
 | Menu | our own (`src/glasses.c`); item names follow DJI's manual |
 | Battery, fan, temperature log | made-up readings (`tools/made_up_telemetry.py`) |
 | Video chip (H.264, H.265) | stand-in with the calls that Tinkerglass's PC Display uses; ffmpeg on this computer does the decoding (`src/vdec.c`, `videochip.py`) |
-| Radio and Wi-Fi chip | missing. Only for Kookaburra there is a pretend radio and transmitter with a made-up signal (`etc/radio/`, `src/g3radio.c`) |
-| 2D graphics chip, USB | missing |
+| Main radio | pretended on USB, with its start, loading, tuning, gain and samples (`src/sparrow2.c`). Kookaburra still gets its own simpler one, and a pretend transmitter (`etc/radio/`, `src/g3radio.c`) |
+| Wi-Fi chip | missing |
+| 2D graphics chip, the goggles' USB socket | missing |
 
 ## Which mods get how far
 
@@ -105,6 +113,10 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 
 - **Analog, Tinkerglass's settings, Black Hole Recorder:** run. Analog also shows a picture from a recording.
 - **Kookaburra 0.44.0:** opens from its menu, says "Looking for your VTX", finds the pretend one and shows moving video in slow motion. BACK ends it. See "Avatar video from the mod's own menu".
+- **Falcon 0.1.0 (OpenIPC):** opens from its menu, loads the pretend radio, tunes it and shows a made-up signal. Every packet arrives. BACK ends it and the radio goes back to normal.
+- **Analog on the pretend radio:** searches the channels, finds a made-up drone on R3 and shows it in colour.
+- **[OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur):** no installable mod yet; we built it for a test. It receives a made-up signal through the pretend radio and shows it. BACK ends it.
+- **OpenOFDM:** `live hdzero` works. From its own menu it says the radio doesn't start: it runs its receiver on the radio's own processor, which is not in here.
 - **PC Display:** shows H.265 pictures sent to it from inside the goggles. Its way over USB can't be tried here.
 
 ## Tests
@@ -123,7 +135,7 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 
 ## Licences
 
-- `signals/` has its own list (`signals/README.txt`): `signal-hdzero` is GPL-2.0, `ascent-tx` and `ascent-rx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c` and `ar8030_burst_test_data.c`.
+- `signals/` has its own list (`signals/README.txt`): `signal-hdzero` and `openipc-tx` are GPL-2.0, `ascent-tx` and `ascent-rx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c` and `ar8030_burst_test_data.c`.
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.

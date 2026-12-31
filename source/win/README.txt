@@ -60,12 +60,18 @@ New in Update 6: AVATAR VIDEO FROM THE MOD'S OWN MENU. Put Kookaburra's zip and 
 and install ffmpeg as above. In the goggles: More, Kookaburra, OK. After two to three minutes a Christmas tree
 moves in slow motion, one to two pictures a second. It is a made-up signal: nothing is received or sent.
 
+New in Update 7: A PRETEND RADIO for mods that use the goggles' own radio.
+OpenIPC: put the zip of the mod Falcon (https://github.com/djedenn/Tinkerglass-Mod-Falcon) and a Tinkerglass newer
+than 0.4.0 into "mods", install ffmpeg as above, type  live openipc , then in the goggles: More, Falcon, OK.
+Any recording:  live radio FILE  (.cs16 or .iq). For analog: More, Analog FPV, OK, let it search and pick the channel.
+All in slow motion, 30 to 90 times slower than real. If a search finds nothing, search again.
+
 Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
 Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 
 
 WHAT IT CAN'T DO
-- There is no radio and no Wi-Fi chip. Kookaburra gets a pretend radio with a made-up signal.
+- The radio is pretended: it always starts, never gets hot and hears a clean signal. There is no Wi-Fi chip.
   The video chip is pretended too: ffmpeg on this computer does its work.
 - The menu is our own, not DJI's system: the same five buttons, but most settings are only remembered.
 - Everything is several times slower than on real goggles.

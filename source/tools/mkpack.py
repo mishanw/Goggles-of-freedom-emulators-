@@ -13,7 +13,11 @@ V2 = open('MODEL').read().strip() == 'v2'; AT = 0 if V2 else 1 << 20      # wher
 sums = dict(re.findall(r'get \$(\w) (\w{64})', open('v2/setup.sh').read() if V2 else setup)); A = 'armeabi-v7a-23_r06.zip' if V2 else 'arm64-v8a-28_r02.zip'; ABI = 'armeabi-v7a' if V2 else 'arm64-v8a'; I = f'linux-image-unsigned-{V}-{N}'; M = f'linux-modules-{V}-{N}'
 P = {'downloads': {'android': dict(name=A, sha256=sums['A'], member=ABI + '/system.img', urls=['https://dl.google.com/android/repository/sys-img/android/' + A]),
                    'kernel': dict(name=I, sha256=sums['I'], urls=[u + I for u in U]), 'modules': dict(name=M, sha256=sums['M'], urls=[u + M for u in U])}, 'parts': [], 'disks': []}
-img = 'disks/system.img'; sysb = bytearray(open(img, 'rb').read()); G = f'tmp/{ABI}/system.img'; g = open(G, 'rb'); deb = open('downloads/' + M, 'rb').read()
+img = 'disks/system.img'; sysb = bytearray(open(img, 'rb').read()); G = f'tmp/{ABI}/system.img'; g = open(G, 'rb')
+debs = {'modules': open('downloads/' + M, 'rb').read()}
+if not V2:      # two small modules out of a 123 MB package: only their bytes
+    R = re.search(r'curl -r (\d+)-(\d+)', setup); X = f'linux-modules-extra-{V}-{N}'; Q = f'usbip-modules-{V}.part'
+    P['downloads']['usbip'] = dict(name=Q, sha256=sums['P'], range=[int(R[1]), int(R[2])], urls=[u + X for u in U]); debs['usbip'] = open('downloads/' + Q, 'rb').read()
 def part(name, src, where):
     """where(file offset, length) -> offset in the source, or None for a hole there"""
     size, ex = extents(name, img); pieces, check, at = [], [], 0; whole = b''
@@ -40,7 +44,7 @@ for d in ('bin', 'lib', 'usr/share/zoneinfo') if V2 else ('bin', 'lib64'):
                 if a <= o // B < a + c: return AT + (b + o // B - a) * B
         part(f'/system/{d}/{f}', 'android', where)
 for f in sorted(os.listdir('tmp/root/system/lib/modules')):
-    if f.endswith('.zst'): b = open(f'tmp/root/system/lib/modules/{f}', 'rb').read(); s = deb.index(b); assert deb.count(b) == 1; part(f'/system/lib/modules/{f}', 'modules', lambda o, n, s=s: s + o)
+    if f.endswith('.zst'): b = open(f'tmp/root/system/lib/modules/{f}', 'rb').read(); k = [k for k in debs if b in debs[k]][0]; s = debs[k].index(b); assert debs[k].count(b) == 1; part(f'/system/lib/modules/{f}', k, lambda o, n, s=s: s + o)
 kd = open('downloads/' + I, 'rb').read(); k = open([f'tmp/k/boot/{x}' for x in os.listdir('tmp/k/boot') if x.startswith('vmlinuz')][0], 'rb').read(); P['kernel'] = {'from': 'kernel', 'at': kd.index(k), 'size': len(k)}
 c = lzma.LZMACompressor(preset=9); out = open('disks.pack', 'wb'); tot = 0
 for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):

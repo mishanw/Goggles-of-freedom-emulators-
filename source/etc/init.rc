@@ -14,6 +14,8 @@ service g3live /system/bin/g3live
     oneshot
 service g3play /system/bin/g3play /tmp/inbox/replay/video.g3y
     oneshot
+service g3sparrow /system/bin/g3sparrow
+    oneshot
 service dji_gfsk_agent /system/bin/sleep 1000000
 service dji_sdrs_agent /system/bin/sleep 1000000
 on property:dji.gfsk_agent_service=0

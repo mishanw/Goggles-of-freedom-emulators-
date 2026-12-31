@@ -5,7 +5,9 @@
   ascent [REC]         the fpvOS mod's receiver code, in our small program signals/ascent-rx: .fiq (the radio's 1 ms pieces) or .cs16
 Which program: one in the folder files (open_ofdm_view, kooka-core..., ascent-rx), so that you can try your own build; else the installed mod's; else the one in a zip in the folder mods.
 HDZero's mod draws its picture itself. Avatar and Ascent give H.265, for which real goggles have a chip and these have none: this computer's ffmpeg decodes that and sends the picture back.
-Nothing tunes a radio, nothing is sent. SPDX: MIT"""
+  openipc [REC]        different: this one is on the air of the PRETEND RADIO (src/sparrow2.c). The Falcon mod, opened from its menu, loads that radio, tunes it and finds the signal the way it does on real goggles. Made up, or a .iq (FIQ1) or .cs16
+  radio REC            any recording on the pretend radio, for whichever mod uses the goggles' own radio
+Nothing real is tuned, nothing is sent. SPDX: MIT"""
 import base64, json, lzma, os, re, shlex, shutil, struct, subprocess, tempfile, threading, time, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); D = '/tmp/signal'; PIPE = D + '/air'; SECONDS = .5
 def ours(name):
@@ -148,3 +150,25 @@ def ascent(live, rest):
     run = Running(live, f'{prog} {PIPE} {D}/out.hevc', f, 65536e3)
     try: picture(live, run, 'Ascent signal, decoded in the goggles, slow motion')
     finally: run.close()
+AIR = '/dev/g3/radio'
+def on_air(live, rest, card):
+    from live import Trouble
+    e = live.emu; rec = begin(live, rest, ('.iq', '.fiq1', '.cs16')) if rest.strip() or card else ''; pid = ''
+    if not rec and not card: raise Trouble('Which recording? live radio FILE')
+    if e.sh(f'[ -f {AIR}/state ]')[0]: raise Trouble('These goggles have no pretend radio. Only Goggles 3 has one, from Update 7 on.')
+    if rec:
+        f = load(live, rec, 'air.iq', 120e6, 'radio' if rec.lower().endswith('.cs16') else None); mhz = struct.unpack('<I', base64.b64decode(e.sh(f'tail -c +13 {f} | head -c 4 | base64')[1]))[0] or 5745
+    else: put(e, ours('openipc.hevc'), 'openipc.hevc'); p = put(e, ours('openipc-tx'), 'openipc-tx'); f = f'{D}/openipc'; mhz = 5745; e.sh(f'rm -f {f}; mkfifo {f}', check=True); pid = e.sh(f'{p} {D}/openipc.hevc {f} >{D}/tx.log 2>&1 </dev/null & echo $!', check=True)[1].split()[-1]
+    try:
+        e.sh(f'echo "{mhz} {f}" > {AIR}/.n && mv {AIR}/.n {AIR}/signal', check=True); was = told = ''; what = 'The recording' if rec else 'A made-up OpenIPC signal'; how = 'Open Falcon in the menu: More, Falcon.' if card else 'Open a mod that receives with the goggles\' own radio.'
+        live.say(f'{what} is on the air of the pretend radio, {mhz} MHz{", channel 149" if mhz == 5745 else ""}. {how} The first picture takes about half a minute, then it goes in slow motion.')
+        while True:
+            for _ in range(6): live.wait(.5)
+            now = e.sh(f'cat {AIR}/state')[1].strip(); x = e.sh(f'cat {AIR}/speed 2>/dev/null')[1].strip(); now = now.split(', gain')[0]
+            if now != was: was = now; print(f'[radio] {now}', flush=True)
+            if 'MHz' in now and x and x != '0' and not (told and float(told) / 1.5 < float(x) < float(told) * 1.5): told = x; print(f'[radio] {x} times slower than real.', flush=True)
+    finally:
+        try: e.sh(f'rm -f {AIR}/signal {AIR}/speed; ' + (f'kill {pid}' if pid else ''))
+        except (OSError, RuntimeError): pass
+def openipc(live, rest): on_air(live, rest, True)
+def radio(live, rest): on_air(live, rest, False)

@@ -242,6 +242,7 @@ HELP = '''  tap                      a tap on the touchpad, or OK
                            live camera NAME, live file PATH, live signal, live off; live alone tells how it goes
   live hdzero              a raw digital signal, decoded in the goggles by the mod; also: live avatar, live ascent,
                            and each with a recording: live hdzero FILE.cs16
+  live openipc             a made-up OpenIPC signal on the pretend radio, for the mod Falcon; live radio FILE: any recording
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)')

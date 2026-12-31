@@ -1,6 +1,6 @@
 """Makes the emulator's disks, with nothing but Python. Used by START.bat on Windows; works on Linux too (setup.sh does the same with Linux's tools). SPDX: MIT
 disks.pack holds our own part of the disks. What belongs to others is downloaded from its makers, checked, and put into the places that parts.json names:
-  from Google: some files of an Android system image, 9 for arm64 or, for the FPV Goggles V2, 6 for 32-bit ARM (terms: https://developer.android.com/studio/terms)     from Ubuntu: the arm64 kernel and 4 of its modules (GPL-2.0)"""
+  from Google: some files of an Android system image, 9 for arm64 or, for the FPV Goggles V2, 6 for 32-bit ARM (terms: https://developer.android.com/studio/terms)     from Ubuntu: the arm64 kernel and some of its modules (GPL-2.0)"""
 import gzip, hashlib, json, lzma, os, shutil, struct, sys, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); DL = os.path.join(HERE, 'downloads'); D = os.path.join(HERE, 'disks')
 def sha(p):
@@ -8,7 +8,7 @@ def sha(p):
     with open(p, 'rb') as f:
         while b := f.read(1 << 20): h.update(b)
     return h.hexdigest()
-def get(name, want, urls):
+def get(name, want, urls, range=None):
     p = os.path.join(DL, name)
     if os.path.exists(p):
         if sha(p) == want: return p
@@ -16,7 +16,8 @@ def get(name, want, urls):
     for u in urls:
         try:
             print(f'Downloading {name}'); q = p + '.part'
-            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'g3-emulator-setup'}), timeout=60) as r, open(q, 'wb') as f:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'g3-emulator-setup', **({'Range': f'bytes={range[0]}-{range[1]}'} if range else {})}), timeout=60) as r, open(q, 'wb') as f:
+                if range and r.status != 206: raise OSError('this server only sends the whole file')
                 total = int(r.headers.get('Content-Length') or 0); n = 0
                 while b := r.read(1 << 18): f.write(b); n += len(b); print(f'\r  {n >> 20} of {total >> 20} MB ', end='', flush=True)
             print()
@@ -28,7 +29,7 @@ def main():
     P = json.load(open(os.path.join(HERE, 'parts.json'))); ready = os.path.join(D, 'ready')
     if os.path.exists(ready) and open(ready).read() == P['id']: return
     if shutil.disk_usage(HERE).free < 4 << 30: sys.exit('This drive needs 4 GB of free space.')
-    mb = 350 if 'armeabi' in P['downloads']['android']['name'] else 530; os.makedirs(DL, exist_ok=True); os.makedirs(D, exist_ok=True); [print(f'First start: about {mb} MB to download, once.')] if not all(os.path.exists(os.path.join(DL, v['name'])) for v in P['downloads'].values()) else print('New version: making the disks again.'); got = {k: get(v['name'], v['sha256'], v['urls']) for k, v in P['downloads'].items()}
+    mb = 350 if 'armeabi' in P['downloads']['android']['name'] else 530; os.makedirs(DL, exist_ok=True); os.makedirs(D, exist_ok=True); [print(f'First start: about {mb} MB to download, once.')] if not all(os.path.exists(os.path.join(DL, v['name'])) for v in P['downloads'].values()) else print('New version: making the disks again.'); got = {k: get(v['name'], v['sha256'], v['urls'], v.get('range')) for k, v in P['downloads'].items()}
     print('Making the disks'); raw = lzma.open(os.path.join(HERE, 'disks.pack')); files = {}
     for name, size, blocks in P['disks']:
         f = files[name] = open(os.path.join(D, name + '.img'), 'w+b'); f.truncate(size)

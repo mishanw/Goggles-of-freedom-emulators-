@@ -36,8 +36,9 @@ static void *sender(void *a) {
         V.empty(V.user[0], s); if (bad && V.err) V.err(V.user[3], s, 1);
     }
 }
+static void note(void) { FILE *f = fopen("/dev/g3/chip", "w"); if (f) { fprintf(f, "%d\n", getpid()); fclose(f); } }      /* for the menu: a mod's video is on */
 static void *reader(void *a) {
-    (void)a; pthread_setname_np(pthread_self(), "vdec-out"); static uint8_t b[1920 * 1088 * 3 / 2]; msg_t m;
+    (void)a; pthread_setname_np(pthread_self(), "vdec-out"); static uint8_t b[1920 * 1088 * 3 / 2]; msg_t m; int told = 0;
     while (!in(&m, sizeof m)) {
         if (m.magic != 0x43563347 || m.len > sizeof b) { vdec_say("the computer outside sent something unknown"); return NULL; }
         if (in(b, m.len)) return NULL;
@@ -51,7 +52,7 @@ static void *reader(void *a) {
         for (uint32_t y = 0; y < m.h / 2; y++) memcpy(va + uv + y * st, b + (m.h + y) * m.w, m.w);
         U32(f, 0x38) = m.w; U32(f, 0x3c) = m.h; U64(f, 0x30) = m.pts; U32(f, 0x50) = st * m.h; U32(f, 0x6c) = st * m.h / 2;
         if (V.start) V.start(V.user[1], f);
-        V.full(V.user[2], f);
+        V.full(V.user[2], f); if (!told++) note();
     }
     return NULL;
 }

@@ -22,7 +22,7 @@ class Chip:
         self.end(); ff = ffmpeg(); self.wait = collections.deque(); self.told = False
         if not ff: self.told = True; t = 'The mod wants to show video. That needs ffmpeg on this computer.'; print('\n[video] ' + t, flush=True); self.put(5, b=t.encode()); return
         f = 'hevc' if codec == 1 else 'h264'; self.aud = b'\0\0\0\1\x46\1\x50' if codec == 1 else b'\0\0\0\1\x09\xf0'      # "a new picture begins": so that the one before is not held back
-        p = self.p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-fflags', 'nobuffer', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+        p = self.p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-probesize', '32', '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1', '-f', f, '-i', '-', '-an', '-fps_mode', 'passthrough', '-vf', f'scale={w}:{h},format=nv12', '-f', 'rawvideo', '-'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
         def pictures():
             n = w * h * 3 // 2; b = bytearray()
             while True:

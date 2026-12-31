@@ -1,12 +1,12 @@
 # Notes: HDZero, Avatar and Ascent signals in the Goggles 3 emulator
 
-Written 31 December 2026, for Update 5, with Avatar from the mod's own menu added for Update 6. For people who work on a decoder and want to know what this can show them and what it can't.
+Written 31 December 2026, for Update 5, with Avatar from the mod's own menu added for Update 6 and the pretend radio with OpenIPC for Update 7. For people who work on a decoder and want to know what this can show them and what it can't.
 
 ![The three test signals, decoded in the emulator](three-signals.png)
 
 ## The idea
 
-A receiver mod does two jobs: it gets raw samples from the radio, and it turns them into a picture. The emulator has no radio, but the second job is just a program. So a raw signal goes into the pretend goggles as a file, a small program (`pace`) hands it on at a chosen speed as a radio would, and the mod's own arm64 decoder has to make a picture of it.
+A receiver mod does two jobs: it gets raw samples from the radio, and it turns them into a picture. The second job is just a program, so for `live hdzero`, `avatar` and `ascent` the first one is skipped (for the first job there is the pretend radio, see below). So a raw signal goes into the pretend goggles as a file, a small program (`pace`) hands it on at a chosen speed as a radio would, and the mod's own arm64 decoder has to make a picture of it.
 
     signal file  ->  pace (chosen speed)  ->  the mod's decoder  ->  picture on the goggles' screen
                                                               \->  H.265  ->  ffmpeg on your computer  ->  screen
@@ -55,7 +55,28 @@ So finding a real transmitter, binding, sending power, range and heat are **not*
 
 What makes it slow, and ideas: [WHERE-THE-TIME-GOES.md](WHERE-THE-TIME-GOES.md).
 
+## The pretend radio, with OpenIPC and analog (Update 7)
+
+![Analog finds a channel and shows it; Falcon and mabur show OpenIPC](pretend-radio.png)
+
+The goggles' main radio is a computer of its own on USB. A mod resets it, sends it a boot loader, then the radio's programs and its own small receiver (the "hook"), tunes it and asks for samples. `src/sparrow2.c` plays that whole part: boot ROM, fastboot with its console, the running radio, and the answers of the hook. What comes as firmware is only counted, never run. The files the mods read from DJI's folders are made of nothing here.
+
+    made-up signal -> pretend radio on USB -> the mod's own loader, tuner, receiver and picture code -> screen
+
+| Mod | Signal | Result |
+|---|---|---|
+| [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) 0.1.0, unchanged, opened from its menu | made-up OpenIPC, 10 MHz wide, 5745 MHz (`openipc-tx`) | loads, tunes, video 1280 x 720, no packet lost; BACK gives the radio back |
+| Analog mod of Tinkerglass, unchanged, from its menu | made-up analog, 5732 MHz (`tools/mkrec.py`) | its search finds R3, colour picture |
+| [OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur) (cff19db), our own build, started by hand | made-up mabur packets, 20 MHz wide, 5805 MHz, 27 million samples a second | video 1920 x 1080, no packet lost; BACK works |
+
+mabur's own sources had no licence on 31 December 2026, so neither our build nor its test signal is in here.
+
+**A signal for it:** 64 bytes of header (`FIQ1`, see `src/sparrow2.c`, `air_open`), then I and Q as signed bytes at 15.36 or 27 million samples a second. `tools/iqconv.py radio REC.cs16 OUT.iq` makes one from a recording.
+
+**Not shown by it:** whether a mod's hook is right (it is not run), real start-up times, heat, reception, sending. A hook for other firmware would pass here.
+
 ## Speed
+
 
 How many times slower than real the decoder runs in the emulator, on our test computer (4 processor cores, no hardware help):
 
@@ -65,12 +86,15 @@ How many times slower than real the decoder runs in the emulator, on our test co
 | Analog | 8 (fixed) |
 | Avatar | about 40 to 100 |
 | HDZero | about 90 |
+| OpenIPC (Falcon), through the pretend radio | about 30 to 70 |
+| Analog, through the pretend radio | about 60 |
 
 **These say nothing about real goggles.** The emulator translates every arm64 instruction, and some are far slower here than others (Kookaburra uses half-precision numbers, which are). Use the figure to compare two builds of the same decoder on the same computer: put your build into the folder `files` and the terminal prints it.
 
 ## What is missing
 
-- **The radio.** Tuning, finding a channel, gain, antennas, heat, dropped samples: none of it is tested.
+- **The real radio.** The pretend one starts, tunes and has a gain, but reception, antennas, heat and dropped samples are not tested.
+- **Leaving the Analog mod.** It goes back to DJI video through DJI's aircraft list, which our stand-in menu does not have. Pull the battery (`off`, `on`) instead.
 - **The radio's own processor.** OpenOFDM and the fpvOS mod normally do much of the work there. Here their code for the main processor does it.
 - **The video chip.** It is pretended since Update 6, after the way PC Display uses it. It forgives mistakes that the real one may not.
 - **Avatar's way back.** The transmitter needs to hear the goggles. Here a pretend one always answers.
@@ -84,6 +108,8 @@ How many times slower than real the decoder runs in the emulator, on our test co
 - **OpenOFDM opens its own page at power-on** and stays in front of the picture until it gives up. BACK closes it.
 - **OpenOFDM 0.2.4 and Kookaburra 44 need a Tinkerglass newer than 0.4.0.** The installer says so. `live ascent` needs neither.
 
+- **A test signal that starts on whole samples hides mistakes.** Real packets start anywhere between two samples. With random starts, one receiver missed about 2 in 100 packets of a strong signal that it had always found before.
+
 ## What would help most
 
 1. **Short raw recordings of real HDZero, Avatar and Ascent transmitters**, a second or two, as `.cs16` with the `.json` beside it, or in the mod's own format. Record in a place you don't mind showing: the picture and the pilot's name can be in there. Please don't put one here before you've looked at it.
@@ -92,4 +118,4 @@ How many times slower than real the decoder runs in the emulator, on our test co
 
 Programs: `livedigital.py` (starts everything), `src/pace.c`, `src/signals/` (source and build steps), `signals/` (ready to use). Licences: [LICENSES.md](../LICENSES.md).
 
-Unofficial. Thanks to the authors of OpenOFDM, Kookaburra, the fpvOS mod and fpvDROID, whose code does the real work.
+Unofficial. Thanks to the authors of OpenOFDM, Kookaburra, the fpvOS mod, fpvDROID, Falcon and mabur, whose code does the real work.

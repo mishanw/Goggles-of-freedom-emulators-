@@ -1,0 +1,10 @@
+upstream_repo: falcon-fpv
+upstream_commit: 8a777b385faf4eb33c4b51b26822adaf56ab6da3
+upstream_commit_date: 2026-12-24T14:04:06+01:00
+library: libs/falcon-link (falcon-link v2 wire protocol)
+upstream_license: GPL-2.0 (see the falcon-fpv LICENSE; not vendored here)
+files:
+  include/falcon_link.h sha256=8a777b385faf4eb33c4b51b26822adaf56ab6da3872db5b1dda3161d744b8944
+  src/falcon_link.c sha256=8a777b385faf4eb33c4b51b26822adaf56ab6da3b82ed7ae18ee67e578dea955
+  src/crc16.c sha256=8a777b385faf4eb33c4b51b26822adaf56ab6da372d5914c461f5ca1f04faba3
+  src/rs_gf256.c sha256=8a777b385faf4eb33c4b51b26822adaf56ab6da3f41b7073ecc3834ac09bc31c

@@ -298,8 +298,8 @@ static void sys_make(void) {
     if (g2 || v2) goto rest;                                  /* Goggles 2 has no bootmode file, and its radio is wired differently */
     mkdir("/sys/devices/platform/soc", 0755); mkdir("/sys/devices/platform/soc/soc:bootmode", 0755); put("/sys/devices/platform/soc/soc:bootmode/bootmode", "0\n");
     mkdir("/sys/class/gpio", 0755);
-    static const int pin[] = { 0, 96, 99 };
-    for (int i = 0; i < 3; i++) { char p[96]; snprintf(p, sizeof p, "/sys/class/gpio/gpio%d", pin[i]); mkdir(p, 0755); strcat(p, "/value"); put(p, "1\n"); }
+    static const int pin[] = { 0, 96, 99, 56, 83, 91 };        /* the radio: reset, power, power; the 2.4 GHz module: reset, sync, amplifier */
+    for (int i = 0; i < 6; i++) { char p[96]; snprintf(p, sizeof p, "/sys/class/gpio/gpio%d", pin[i]); mkdir(p, 0755); strcat(p, "/value"); put(p, "1\n"); }
 rest:
     if (n3) { mkdir("/sys/fs", 0755); umount("/sys/fs/selinux"); mkdir("/sys/fs/selinux", 0755); mount("tmpfs", "/sys/fs/selinux", "tmpfs", 0, "mode=755"); put("/sys/fs/selinux/enforce", "1"); }     /* the kernel here has no SELinux running: init answers for it */
     else mount("selinuxfs", "/sys/fs/selinux", "selinuxfs", 0, 0);
@@ -367,7 +367,7 @@ int main(void) {
     symlink("/proc/self/fd", "/dev/fd");
     g2 = is_g2(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
     mount("tmpfs", "/tmp", "tmpfs", 0, "mode=1777");
-    sys_make(); buttons_make(); modules();
+    sys_make(); buttons_make(); modules(); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
     if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 */
     const char *dv[] = { g2 || v2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display", "/dev/vdec0" }; for (int i = 0; i < 3 - v2; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));

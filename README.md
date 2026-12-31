@@ -14,14 +14,26 @@ The newest version for each pair of DJI goggles, each in its own folder:
 
 | | Windows | Linux | Version | How to |
 |---|---|---|---|---|
-| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%206.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%206.zip) | Update 6, Avatar video from the mod's own menu, live video, HDZero and Ascent signals | [readme](source/README.md) |
+| [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, pretend radio: OpenIPC and analog mods from their own menus; Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4 | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
 | [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
 On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
 
-### Avatar video from the mod's own menu (new, Goggles 3)
+### Pretend radio: OpenIPC and analog mods (new, Goggles 3)
+
+Mods that receive with the goggles' own radio can now run from start to picture. They reset the radio, load their receiver into it, tune, search and decode:
+
+![The Analog mod finds and shows a made-up drone; Falcon and OpenIPC mabur show a made-up OpenIPC signal](source/pretend-radio.png)
+
+- **OpenIPC:** type `live openipc`, then open [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) in the menu. The made-up signal comes with the emulator. [OpenIPC mabur](https://github.com/mikecarr/tinkerglass-mod-openipc-mabur) showed it too, in our own build.
+- **Analog:** `live radio FILE` puts a recording on the air. The [Analog mod](https://github.com/tinkerglass-org/tinkerglass-mod-analog) finds the channel in its search and shows the picture.
+- **Pretended:** the radio and the signal. What a mod loads into the radio's own processor is only counted, never run. So it says nothing about range, heat or a wrong radio image.
+- **Slow motion:** 30 to 90 times slower than real.
+- **Not tested:** real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
+
+### Avatar video from the mod's own menu (Goggles 3)
 
 Open [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv) from the goggles' menu. It looks for the VTX, connects and shows moving video:
 
@@ -91,7 +103,7 @@ The goggles can show a live picture that your computer receives: from [Open58](h
 ### What you should know
 
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
-- There is no radio and no Wi-Fi chip. On Goggles 3 the video chip is pretended (your computer decodes), and Kookaburra gets a pretend radio. Heat can't be shown.
+- There is no real radio and no Wi-Fi chip. On Goggles 3 the radio and the video chip are pretended (your computer decodes the video). Heat can't be shown.
 - Everything is several times slower than on real goggles.
 - An early Goggles 3 version opened on a real Windows PC. The Windows zips here have only been tried on Linux with Wine.
 - Goggles 2 and N3 were never compared with real ones. Their readmes say what is confirmed and by whom.

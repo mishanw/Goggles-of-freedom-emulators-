@@ -3,6 +3,7 @@
   iqconv.py side   REC.cs16 OUT.csv [step ms]   signal strength over time, busy share, centre and width, as tgbb-0.2 rows. No picture needed, works for any system
   iqconv.py avatar REC.cs16 OUT.iqp [seconds]   as Kookaburra's radio program gives it (27 MS/s, 6+6 bits, 0.501 MHz beside the middle)
   iqconv.py ascent REC.cs16 OUT.fiq [seconds]   as the fpvOS mod's radio program gives it (1 ms pieces at 15.36 MS/s, -0.480 MHz beside the middle), for ascent-rx
+  iqconv.py radio  REC.cs16 OUT.iq  [seconds]   for the pretend radio in the goggles (`live radio`): FIQ1 header, 15.36 MS/s, one antenna
 Needs numpy. The levels are relative (dBFS as the adapter gave them), not dBm."""
 import json, struct, sys, uuid
 import numpy as np
@@ -60,6 +61,12 @@ def ascent(src, out, seconds=None):
             k += 1; t = (k * 122880 + 12345) % (1024 * 122880); b = np.clip(np.rint(np.stack([y.real, y.imag], 1) * gain), -32768, 32767).astype('<i2').tobytes()       # the radio's clock: which ms, and 122880 parts of it
             fp.write((struct.pack('<8I', k, 0x31514946, k, (t // 122880) << 20 | t % 122880, 0, 0, 0, len(b)).ljust(64, b'\0') + b).ljust(65532, b'\0') + struct.pack('<I', k))
     print(f'{k} ms written to {out}')
+def radio(src, out, seconds=None):
+    j = json.load(open(src[:-5] + '.json')); mhz = round((j.get('vtx_hz') or j.get('centre_hz', 0) + j.get('shift_hz', 0)) / 1e6) or 5745; gain = 28 / loudness(src); n = 0
+    with open(out, 'wb') as fp:
+        fp.write(struct.pack('<IHHIIBBBBi', 0x31514946, 1, 64, int(FS), mhz, 4, 1, 1, 0, 0).ljust(64, b'\0'))
+        for y in resample(src, FS, 0, seconds): n += len(y); fp.write(np.clip(np.rint(np.stack([y.real, y.imag], 1) * gain), -127, 127).astype(np.int8).tobytes())
+    print(f'{n / FS:.2f} s written to {out}')
 def side(src, out, step=20):
     fs, centre, shift = meta(src); n = int(fs * step / 1000); win = 1024; w = np.hanning(win); rows = []; avg = np.zeros(win); lv = []
     for i, x in blocks(src, n):
@@ -80,5 +87,5 @@ def side(src, out, step=20):
     print(f'{len(p)} steps of {step} ms, {(f[1] - f[0]) / 1e6:.1f} MHz wide around {(centre + f.mean()) / 1e6:.1f} MHz, floor {d(floor):.1f}, top {d(top):.1f} dBFS, {"comes in bursts" if bursty else "steady"}')
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) < 3 or a[0] not in ('analog', 'side', 'avatar', 'ascent'): sys.exit(__doc__)
+    if len(a) < 3 or a[0] not in ('analog', 'side', 'avatar', 'ascent', 'radio'): sys.exit(__doc__)
     globals()[a[0]](a[1], a[2], *map(float, a[3:4]))

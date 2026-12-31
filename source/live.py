@@ -199,7 +199,7 @@ def signal(live, rest):
     import livesignal; livesignal.run(live, rest)
 def digital(name): return lambda live, rest: getattr(__import__('livedigital'), name)(live, rest)
 
-SOURCES = {'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent')}}
+SOURCES = {'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -273,7 +273,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, signal, hdzero, avatar, ascent, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         def run():

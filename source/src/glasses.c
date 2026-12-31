@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <linux/input.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +49,7 @@ static void menu_load(void) {
     }
     if (f) fclose(f);
 }
+static int launched;
 static void launch(const char *id) {
     char a[256], b[256]; static int n; const char *d = "/data/tinkerglass/run/menu";
     snprintf(a, sizeof a, "%s/.launch-settings-%d-%d", d, getpid(), ++n); snprintf(b, sizeof b, "%s/launch-settings-%d-%d", d, getpid(), n);
@@ -195,7 +197,7 @@ static void press(int i) {
         case SL: adjust = !adjust; break;
         case SUB: open_page(R[i].id, -1); break;
         case RADIO: T[it].val = R[i].n; save(); depth--; break;
-        case RUN: launch(R[i].id); break;
+        case RUN: launch(R[i].id); launched = 1; break;
         case ASK: if (strcmp(S[depth].page, "!")) { open_page("!", it); break; }
             if (!strcmp(R[i].id, "yes") && !strcmp(T[it].page, "About")) { for (int k = 0; k < NT; k++) T[k].val = def[k]; save(); }
             depth--; break;
@@ -229,11 +231,14 @@ static void icon(int t, float x, float y, uint32_t k) {
 }
 static char live[200]; static time_t live_at;          /* what the picture from outside is (g3live), empty: there is none */
 static int live_look(void) { struct stat s; char b[200] = ""; time_t t = 0; if (!stat("/dev/g3/live", &s)) { t = s.st_mtime + 1; if (t == live_at) return 0; int f = open("/dev/g3/live", O_RDONLY | O_CLOEXEC); if (f >= 0) { ssize_t k = read(f, b, sizeof b - 1); b[k > 0 ? k : 0] = 0; close(f); } if (!*b) strcpy(b, "Live picture"); } int ch = strcmp(b, live); strcpy(live, b); live_at = t; return ch; }
+static int chip;                                       /* a mod shows video from the video chip (vdec.c writes its number), or has the pretend radio */
+static int chip_look(void) { int p = 0, was = chip; FILE *f = fopen("/dev/g3/chip", "r"); if (f) { if (fscanf(f, "%d", &p) != 1) p = 0; fclose(f); } chip = p > 0 && !kill(p, 0);
+    if (!chip && (f = fopen("/dev/g3/radio/state", "r"))) { char b[24] = ""; if (!fgets(b, sizeof b, f)) b[0] = 0; chip = !strncmp(b, "a mod's receiver", 16); fclose(f); } return chip != was; }
 static void home(void) {
     char b[64]; g_text(c, &F25, 40, 24, "EMULATOR", GREY); g_text(c, &F25, 200, 24, mods ? "Tinkerglass is running" : "stock, no mods", mods ? GREEN : 0xffe0b060u);
     telemetry("battery_charge", b, sizeof b); time_t t = time(NULL); struct tm m; gmtime_r(&t, &m); char s[128]; snprintf(s, sizeof s, "Goggles %s    %02d:%02d UTC", b, m.tm_hour, m.tm_min); g_text(c, &F25, W - 40 - g_width(&F25, s), 24, s, WHITE);
     if (view == HOME && *live) { int w = g_width(&F25, live); g_box(c, (W - w) / 2 - 24, 14, w + 48, 46, 8, 0xc0242629u); g_text(c, &F25, (W - w) / 2, 22, live, GREEN); }
-    else if (view == HOME) {
+    else if (view == HOME && !chip) {
         g_box(c, 1160, 712, 632, 130, 8, 0xe0242629u); g_text(c, &F25, 1190, 734, "No aircraft connected.", WHITE); g_text(c, &F25, 1190, 774, g2 ? "Click here, or swipe right for the menu." : "Click here or press OK for the menu.", WHITE);
         g_box(c, 1160, 852, 632, 62, 8, 0xe02c3034u); opt(T[0].opt, T[0].val, b, sizeof b); g_text(c, &F25, 1190, 868, b, ORANGE);
     }
@@ -346,9 +351,10 @@ int main(void) {
             if (e.code == ABS_MT_POSITION_X) { tx = e.value; moved = 1; } else if (e.code == ABS_MT_POSITION_Y) { ty = e.value; moved = 1; }
             else if (e.code == ABS_MT_TRACKING_ID && e.value < 0) dirty |= point(tx, ty, 1);
         }
-        if (dirty) touched = round;
+        if (dirty) { touched = launched ? 0 : round; launched = 0; }      /* after opening a mod, its picture may take the menu's place at once */
         if (moved) { moved = 0; dirty |= point(tx, ty, 0); }
         if (round % 10 == 0 && live_look()) { dirty = 1; if (*live && view == MENU && (!touched || round - touched > 200)) { view = HOME; inside = 0; } }      /* a picture came: the menu makes room, unless somebody is using it */
+        if (round % 10 == 5 && chip_look()) { dirty = 1; if (chip && view == MENU && (!touched || round - touched > 200)) { view = HOME; inside = 0; } }
         if (dirty || round % 100 == 0) draw();
         EwProcessSignals();
     }
