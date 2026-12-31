@@ -41,6 +41,7 @@ def measure(emu, live, count=30):
             raise ValueError('Use live off or a host IQ, receiver, file or -pc source')
         return track(emu, live, count)
     samples = []
+    dumps = 0
     with tempfile.TemporaryDirectory(prefix='display-') as tmp:
         path = str(Path(tmp)/'frame.ppm')
         try:
@@ -50,6 +51,7 @@ def measure(emu, live, count=30):
                 start = time.monotonic()
                 live.show(960, 540, frame, (1920,1080))
                 while time.monotonic()-start < (1 if i else 4):
+                    dumps += 1
                     emu.qmp('screendump', filename=path, format='ppm')
                     if visible(path, number):
                         if i:
@@ -63,7 +65,7 @@ def measure(emu, live, count=30):
             live.none()
     if len(samples) < 2:
         raise RuntimeError(f'Only {len(samples)} of {count} markers visible')
-    return dict(visible=len(samples), requested=count, median_ms=round(statistics.median(samples),2),
+    return dict(visible=len(samples), requested=count, dumps=dumps, median_ms=round(statistics.median(samples),2),
                 p95_ms=round(statistics.quantiles(samples,n=20,method='inclusive')[18],2))
 
 
@@ -110,6 +112,8 @@ def read_stamp(path):
 def track(emu, live, count):
     """Sample a running stream. An unseen marker may have fallen between polls."""
     sent, seen = {}, {}
+    dumps = 0
+    capture = 0.0
 
     def mark(w, h, frame, size):
         if len(sent) == count:
@@ -126,23 +130,31 @@ def track(emu, live, count):
             deadline = time.monotonic()+max(5, count/10)
             while time.monotonic() < deadline:
                 with live.cv:
-                    if not sent:
+                    # No new evidence is possible until another picture arrives.
+                    if not sent or next(reversed(sent)) in seen:
+                        if len(sent) == count:
+                            break
                         live.cv.wait(.05)
                         continue
-                    if len(sent) == count and time.monotonic()-max(sent.values()) > .3:
+                    if len(sent) == count and time.monotonic()-sent[next(reversed(sent))] > .3:
                         break
+                start = time.monotonic()
                 emu.qmp('screendump', filename=path, format='ppm')
+                capture += time.monotonic()-start
+                dumps += 1
                 number = read_stamp(path)
                 now = time.monotonic()
                 with live.cv:
                     if number in sent:
                         seen.setdefault(number,1000*(now-sent[number]))
-                time.sleep(.002)
+                # Bound repeated reads of a stale screen, including QMP time.
+                time.sleep(max(.002, .011 - (now-start)))
         finally:
             with live.cv:
                 live.mark = None
     if len(seen) < 2:
         raise RuntimeError(f'{len(seen)} of {len(sent)} markers observed. Check the source and close menus.')
-    return dict(marked=len(sent), observed=len(seen),
+    return dict(marked=len(sent), observed=len(seen), dumps=dumps,
+                capture_ms=round(1000*capture,2),
                 median_ms=round(statistics.median(seen.values()),2),
                 p95_ms=round(statistics.quantiles(seen.values(),n=20,method='inclusive')[18],2))

@@ -6,11 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import hostdecode
 import live
-from native import display_probe, send_iq
+from native import display_probe, guestbench, send_iq
 
 
 def packet(fmt=1, n=1, seq=0, lost=0, data=b'\x00'):
@@ -18,6 +19,35 @@ def packet(fmt=1, n=1, seq=0, lost=0, data=b'\x00'):
 
 
 class Tests(unittest.TestCase):
+    def test_no_redundant_capture(self):
+        source, emu = Mock(), Mock()
+        source.cv = MagicMock()
+        frame = bytes(960*540*3)
+
+        def publish(timeout):
+            source.picture = source.mark(960,540,frame,(1920,1080))
+
+        def capture(cmd, filename, format):
+            Path(filename).write_bytes(b'P6\n960 540\n255\n' + source.picture)
+
+        source.cv.wait.side_effect = publish
+        emu.qmp.side_effect = capture
+        result = display_probe.track(emu,source,3)
+        self.assertEqual(result['observed'],3)
+        self.assertEqual(result['dumps'],3)
+        self.assertIsNone(source.mark)
+
+    def test_report(self):
+        row = dict(observed=32, marked=32, p95_ms=39, median_ms=18, dumps=50)
+        report = dict(model='g2', accelerator='HVF', count=30, streams=True,
+                      results={'iqp': row})
+        old = dict(report, results={'iqp': dict(row, dumps=90)})
+        self.assertEqual(dict(guestbench.compare(report,old))['iqp']['dumps'], -40)
+        with self.assertRaises(ValueError):
+            list(guestbench.compare(report,dict(old, model='g3')))
+        self.assertFalse(list(guestbench.failures(report['results'],40,80)))
+        self.assertEqual(len(list(guestbench.failures(report['results'],39,81))),2)
+
     def test_options(self):
         for kind, opts in [('avatar',['gain=1']),('analog',['mute=50','period=40']),
                            ('iqp',['antenna=4']),('iqp',['noise=-1']),('hdzero',['seed=0']),

@@ -122,13 +122,14 @@ int main(void) {
     if (st) strip = (cv_t){ malloc((size_t)st * (size_t)sh * 4), st, sh };
     static int xi[4096], xf[4096]; const int slow = !access("/dev/g3/slow", F_OK); double drawn = 0; float sc = (float)H / (float)sh; int own = !st && sw == W && sh == H;             /* own: one dot of the goggles is one dot here */
     for (int x = 0; x < pw && x < 4096; x++) { float q = ((float)x + .5f) * sc - .5f; if (q < 0) q = 0; xi[x] = (int)q; xf[x] = (int)((q - (float)xi[x]) * 256); if (xi[x] > W - 2) { xi[x] = W - 2; xf[x] = 256; } }
-    struct pollfd f[2] = { { -1, POLLIN, 0 }, { -1, POLLIN, 0 } }; double look = 0;
+    struct pollfd f[2] = { { -1, POLLIN, 0 }, { -1, POLLIN, 0 } }; double look = 0, live_until = 0;
     int pic = 0;                                           /* Goggles 2: the finger was put down on the picture (a mod's page), which then counts as the touchpad */
 #define FX (pic ? PX0 + tx * PS / pw : (tx - pw) * 720 / sh)
 #define FY (pic ? PY0 + ty * PS / sh : ty * 720 / sh)
     for (;;) {
         if (st && (f[0].fd < 0 || f[1].fd < 0) && now() > look) { look = now() + 1; if (f[0].fd < 0) f[0].fd = input("Tablet"); if (f[1].fd < 0) f[1].fd = input("Keyboard"); }
-        poll(f, 2, 15); struct input_event e;
+        /* Keep the input timeout short only while live pictures arrive. */
+        poll(f, 2, !slow && now() < live_until ? 1 : 15); struct input_event e;
         while (f[1].fd >= 0 && read(f[1].fd, &e, sizeof e) == sizeof e) if (e.type == EV_KEY && e.value != 2) for (int i = 0; i < B_POWER; i++) if (B[i].from == e.code) { down[i] = e.value; redraw = 1; }
         while (f[0].fd >= 0 && read(f[0].fd, &e, sizeof e) == sizeof e) {
             if (e.type == EV_ABS && e.code == ABS_X) { tx = (int)((int64_t)e.value * sw / 32768); moved = 1; }
@@ -150,7 +151,9 @@ int main(void) {
         int dirty = 0; drawn = now();
         for (int i = 0; i < PL_N; i++) {
             uint32_t d = G[i].owner && kill((pid_t)G[i].owner, 0) && errno == ESRCH; if (d != dead[i]) { dead[i] = d; dirty = 1; }
-            if (G[i].pushes != seen[i]) { seen[i] = G[i].pushes; dirty = 1; }
+            if (G[i].pushes != seen[i]) {
+                if (i == 4 && G[i].enabled && G[i].f[G[i].front].fmt == 3) live_until = drawn + .1;
+                seen[i] = G[i].pushes; dirty = 1; }
         }
         if (redraw) { redraw = 0; strip_draw(); for (int y = 0; y < sh; y++) { memcpy(m + (uint32_t)y * fx.line_length + pw * 4, strip.p + y * st, (size_t)st * 4); ch[y] = 1; } if (!dirty) FLUSH() }
         if (!dirty) continue;

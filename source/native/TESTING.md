@@ -82,7 +82,61 @@ python3 -I native/guestbench.py g2 /path/to/g2/disks --streams
 python3 -I native/guestbench.py g3 /path/to/g3/disks --streams
 ```
 
-### Guest measurements on Apple Silicon, HVF, Update 7
+### Compare panel builds and check a latency budget
+
+The panel normally waits up to 15 ms for input. For 100 ms after each live
+RGB update it uses a 1 ms timeout, trading more guest wakeups for faster
+presentation. Slow mode retains its original timeout. Rebuild the system
+image with the new bin/g3panel for regular use. To try it on existing
+images, use the following commands from source/ with each model's own disks.
+
+```sh
+python3 -I native/guestbench.py g2 DISKS --streams --save stock.json
+python3 -I native/guestbench.py g2 DISKS --streams --panel bin/g3panel \
+  --save candidate.json --compare stock.json --p95-below 40 --min-coverage 80
+```
+
+The optional panel runs only in a disposable emulator. The benchmark
+checks the running executable against the supplied file. Use a trusted
+Android arm64 build. Both commands use the same host sampler.
+Inspired by [tgemu's run comparisons and checks](https://github.com/tinkerglass-org/tgemu),
+the report shows candidate minus baseline for matching models, acceleration,
+card counts and stream settings. Either optional budget can fail the command
+after the JSON is written. Coverage uses all requested pictures, including
+any the source never produced. The p95 limit is exclusive.
+
+During live measurement, the sampler waits for the next submission once
+the newest marker is visible. It spaces repeated captures by at least
+11 ms including QMP time. Each dump still transfers a whole PPM.
+`capture_ms` sums wall time inside QMP calls, including waits.
+
+In a separate before/after replay without idle cards on the same Mac,
+the six live tests together used 411 → 325 dumps and 4.76 → 2.61 seconds
+in QMP. Observations increased from 174 to 203 of 240. Both the panel
+and sampler changed. Host contention varies between runs.
+
+### Two fresh boots per model with the updated panel
+
+Apple Silicon HVF, Update 7, 1280×720. Cells show markers observed,
+median / p95 ms from host RGB submission to QEMU screenshot. These short
+synthetic tests exclude decoding and physical display scanout.
+
+| Model and source | Run 1 | Run 2 |
+|---|---|---|
+| G2 idle | 30/30 · 19.16 / 25.28 | 30/30 · 20.13 / 64.58 |
+| G2 iqp | 38/40 · 16.48 / 23.40 | 37/40 · 14.03 / 20.02 |
+| G2 analog | 38/40 · 13.89 / 20.76 | 40/40 · 13.69 / 19.52 |
+| G2 hdzero | 35/40 · 16.76 / 27.50 | 36/40 · 15.21 / 29.42 |
+| G3 idle | 30/30 · 24.18 / 33.09 | 30/30 · 13.38 / 15.10 |
+| G3 iqp | 38/40 · 18.74 / 23.46 | 40/40 · 14.10 / 22.08 |
+| G3 analog | 37/40 · 15.79 / 49.83 | 37/40 · 15.17 / 42.55 |
+| G3 hdzero | 38/40 · 18.76 / 43.90 | 38/40 · 13.48 / 17.53 |
+
+All twelve live medians were below 40 ms. Nine live p95s were below
+40 ms. G3 analog exceeded that limit twice and G3 HDZero once. Keep
+coverage alongside latency when comparing builds.
+
+### Earlier guest measurements on Apple Silicon, HVF, Update 7
 
 Each cell gives observed/requested markers and median / p95 in milliseconds.
 The continuous tests mark the first 40 decoded pictures of a one-second

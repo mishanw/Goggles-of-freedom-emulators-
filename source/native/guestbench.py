@@ -1,5 +1,6 @@
 """Run from source/ with python3 -I native/guestbench.py g2 DISKS [--streams]."""
 import argparse
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import socket
@@ -15,6 +16,9 @@ import hostdecode
 import live
 from native.display_probe import measure
 from native.send_iq import send, send_iqp
+
+
+STREAM_COUNT = 40
 
 
 def fixtures(folder):
@@ -47,11 +51,41 @@ def run_stream(emu, source, kind, path, options):
     try:
         with ThreadPoolExecutor(1) as pool:
             sender = pool.submit(play)
-            result = measure(emu, source, 40)
+            result = measure(emu, source, STREAM_COUNT)
             sender.result()
-            print(g3emu.MODEL, kind, options, result, flush=True)
+            return result
     finally:
         source.stop()
+
+
+def use_panel(emu, panel):
+    # Only the disposable VM sees this mount. Leave packaged disks alone.
+    target = '/data/local/tmp/bench-panel'
+    emu.push(str(panel), target)
+    emu.sh(f'chmod 755 {target} && mount -o bind {target} /system/bin/g3panel && '
+           'setprop ctl.restart g3panel', check=True)
+    if not emu.wait(f'cmp {target} /proc/$(pidof g3panel)/exe', limit=15):
+        raise RuntimeError('Guest did not start the requested panel')
+
+
+def compare(current, previous):
+    for key in ('model', 'accelerator', 'count', 'streams'):
+        if current[key] != previous[key]:
+            raise ValueError(f'Incompatible benchmark setting: {key}')
+    for name, row in current['results'].items():
+        old = previous['results'][name]
+        yield name, {k: round(row[k]-old[k], 2) for k in
+                     ('median_ms','p95_ms','dumps','capture_ms','observed','visible') if k in row}
+
+
+def failures(results, limit, coverage):
+    for name, row in results.items():
+        seen = row['visible'] if name == 'idle' else row['observed']
+        total = row['requested'] if name == 'idle' else STREAM_COUNT
+        if limit is not None and row['p95_ms'] >= limit:
+            yield f'{name}: p95 reached or exceeded {limit} ms'
+        if 100*seen < coverage*total:
+            yield f'{name}: observed {seen}/{total}, below {coverage}%'
 
 
 def main():
@@ -60,7 +94,16 @@ def main():
     parser.add_argument('disks', type=Path)
     parser.add_argument('--count', type=int, default=30)
     parser.add_argument('--streams', action='store_true')
+    parser.add_argument('--panel', type=Path, help='try a local g3panel in the temporary guest')
+    parser.add_argument('--save', type=Path, help='write a JSON report')
+    parser.add_argument('--compare', type=Path, help='show changes from a saved report')
+    parser.add_argument('--p95-below', type=float, metavar='MS')
+    parser.add_argument('--min-coverage', type=int, default=0, metavar='PERCENT')
     args = parser.parse_args()
+    if not 0 <= args.min_coverage <= 100 or (args.p95_below is not None and not args.p95_below > 0):
+        parser.error('expected coverage 0–100 and a positive p95 limit')
+    previous = json.loads(args.compare.read_text()) if args.compare else None
+    results = {}
     g3emu.MODEL = args.model
     with tempfile.TemporaryDirectory(prefix='gofbench-') as work:
         folder = Path(work)
@@ -70,16 +113,30 @@ def main():
         source = live.Live(emu)
         try:
             emu.on().ready()
+            if args.panel:
+                use_panel(emu, args.panel)
             time.sleep(3)
-            print(args.model, 'HVF' if emu.fast else 'TCG', measure(emu, source, args.count), flush=True)
+            report = dict(model=args.model, accelerator='HVF' if emu.fast else 'TCG',
+                          count=args.count, streams=args.streams, results=results)
+            results['idle'] = measure(emu, source, args.count)
             if args.streams:
-                run_stream(emu, source, 'iqp', folder/'analog.iqp', '')
-                run_stream(emu, source, 'analog', folder/'analog.cs16', 'gain=75 noise=1 seed=7')
-                run_stream(emu, source, 'hdzero', folder/'hd.cs16', 'mute=40 period=250')
+                results['iqp'] = run_stream(emu, source, 'iqp', folder/'analog.iqp', '')
+                results['analog'] = run_stream(emu, source, 'analog', folder/'analog.cs16', 'gain=75 noise=1 seed=7')
+                results['hdzero'] = run_stream(emu, source, 'hdzero', folder/'hd.cs16', 'mute=40 period=250')
         finally:
             source.close()
             if emu.p and emu.p.poll() is None:
                 emu.power_cut()
+
+    print(json.dumps(report, indent=2))
+    if args.save:
+        args.save.write_text(json.dumps(report, indent=2)+'\n')
+    if previous is not None:
+        for name, delta in compare(report, previous):
+            print(name, 'change', delta)
+    problems = list(failures(results, args.p95_below, args.min_coverage))
+    if problems:
+        raise SystemExit('\n'.join(problems))
 
 
 if __name__ == '__main__':
