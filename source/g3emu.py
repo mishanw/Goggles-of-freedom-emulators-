@@ -41,7 +41,7 @@ def native():
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
     def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False, memory=0):
-        self.memory = memory or {'g3': 768, 'v2': 3072}.get(MODEL, 2048)       # MB. Goggles 3: with 2048 a mod that eats memory took so long that Tinkerglass never saw a crash loop
+        self.memory = memory or {'g3': 512, 'v2': 3072}.get(MODEL, 2048)       # MB. Goggles 3: 512 leaves 453 MB in all, real ones have 450; with 2048 a mod that eats memory took so long that Tinkerglass never saw a crash loop
         self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None; self.fast = not slow and native()
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
