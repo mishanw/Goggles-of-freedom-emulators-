@@ -418,7 +418,7 @@ int main(void) {
         int st; pid_t pid;
         while ((pid = waitpid(-1, &st, WNOHANG)) > 0)
             for (int i = 0; i < ns; i++) if (S[i].pid == pid) {
-                svc_t *s = &S[i]; s->pid = 0; kill(-pid, SIGKILL);
+                svc_t *s = &S[i]; s->pid = 0; if (!s->oneshot) kill(-pid, SIGKILL);      /* as Android 9's init (Service::Reap): what a oneshot service started lives on */
                 if (WIFSIGNALED(st)) say("service %s ended by signal %d", s->name, WTERMSIG(st)); else say("service %s ended, exit %d", s->name, WEXITSTATUS(st));
                 if (s->oneshot || (s->disabled && !s->restart)) { s->disabled = 1; svc_state(s, "stopped"); } else { s->restart = 1; svc_state(s, "restarting"); }
             }
