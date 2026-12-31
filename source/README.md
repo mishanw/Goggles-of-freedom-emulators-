@@ -151,6 +151,7 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 ## Licences
 
 - `signals/` has its own list (`signals/README.txt`): `signal-hdzero` and `openipc-tx` are GPL-2.0, `ascent-tx` and `ascent-rx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c` and `ar8030_burst_test_data.c`.
+- `native/` (decoders you build for this computer): `iq.cpp` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. The rest of `native/` is MIT.
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.

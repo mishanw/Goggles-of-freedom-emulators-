@@ -5,14 +5,30 @@
 #include <libswscale/swscale.h>
 #include <stdio.h>
 
+// Setting up the scaler from the frames alone came with FFmpeg 7.1. Before
+// that, sws_scale_frame crashes without an explicitly set up context.
+#define SELF_SETUP (LIBSWSCALE_VERSION_INT >= AV_VERSION_INT(8, 3, 100))
+
+static int to_rgb(struct SwsContext **scale, AVFrame *rgb, const AVFrame *frame) {
+#if !SELF_SETUP
+    *scale = sws_getCachedContext(*scale, frame->width, frame->height, frame->format,
+                                  rgb->width, rgb->height, rgb->format, SWS_BICUBIC, NULL, NULL, NULL);
+    if (!*scale) return -1;
+    sws_setColorspaceDetails(*scale, sws_getCoefficients(frame->colorspace),
+                             frame->color_range == AVCOL_RANGE_JPEG,
+                             sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+#endif
+    return sws_scale_frame(*scale, rgb, frame);
+}
+
 int main(void) {
     const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_HEVC);
     AVCodecContext *ctx = avcodec_alloc_context3(codec);
     AVFrame *frame = av_frame_alloc();
     AVPacket *packet = av_packet_alloc();
-    struct SwsContext *scale = sws_alloc_context();
+    struct SwsContext *scale = SELF_SETUP ? sws_alloc_context() : NULL;
     AVFrame *rgb = av_frame_alloc();
-    if (!scale || !rgb) return 1;
+    if ((SELF_SETUP && !scale) || !rgb) return 1;
     rgb->format = AV_PIX_FMT_RGB24;
     rgb->width = 960;
     rgb->height = 540;
@@ -30,7 +46,7 @@ int main(void) {
         av_packet_unref(packet);
         if (status < 0) continue; // wait for the next intact picture
         while (avcodec_receive_frame(ctx, frame) == 0) {
-            if (sws_scale_frame(scale, rgb, frame) < 0) return 3;
+            if (to_rgb(&scale, rgb, frame) < 0) return 3;
             av_frame_unref(frame);
             for (int y = 0; y < rgb->height; y++)
                 if (fwrite(rgb->data[0] + y * rgb->linesize[0], 1, 2880, stdout) != 2880) return 4;

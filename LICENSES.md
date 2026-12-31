@@ -8,6 +8,7 @@
 | `source/signals/avatar-tree.hevc` | MIT, a clip of our own sample video |
 | `source/signals/openipc-tx`, `source/src/signals/openipc-tx.c`, `source/src/signals/falcon-link/` | [GPL-2.0](source/src/signals/falcon-link/LICENSE-GPL-2.0.txt), our sender of the made-up OpenIPC signal; `falcon-link` is code of [Falcon](https://github.com/djedenn/Tinkerglass-Mod-Falcon) (6511e51), unchanged |
 | `source/signals/signal-hdzero` | [GPL-2.0](source/signals/LICENSE-GPL-2.0.txt), `kp_gen` of [fpvDROID](https://github.com/Auburn/fpvDROID), unchanged; its source is there, at 61d856a |
+| `source/native/iq.cpp`, `source/native/stream.cpp` | [GPL-2.0-only](source/signals/LICENSE-GPL-2.0.txt), by mishanw; built with code of [fpvDROID](https://github.com/Auburn/fpvDROID) (61d856a) and [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv) (c9c5c51), which is not in here |
 | `source/brand-goggles/kestrel-gnd/` | GPL-3.0, [text](source/brand-goggles/kestrel-gnd/LICENSE-GPL-3.0.txt), our addition to [kestrel-gnd](https://github.com/gehee/kestrel-gnd) of fpvOS |
 | `HDZero Goggles/` | our files MIT; inside also [HDZero's goggles program](https://github.com/hd-zero/hdzero-goggle) (MIT) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
 | `Ascent Goggles/` | our files MIT; inside also kestrel-gnd (GPL-3.0, with its source), ar_libre (GPL-2.0 or later) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |

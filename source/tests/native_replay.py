@@ -32,6 +32,6 @@ class Sink(live.Live):
 for kind in ('avatar', 'ascent'):
     sink = Sink()
     try:
-        live.SOURCES[kind](sink, 'test')
+        live.SOURCES[kind + '-pc'](sink, 'test')
     except live.Stop:
         assert sink.shown == 181 and sink.child is None

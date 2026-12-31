@@ -218,15 +218,20 @@ def iq(live, rest):
 def digital(name):
     def play(live, rest):
         import livedigital
-        if name in ('avatar', 'ascent'):
-            import hostdecode
-            tool = 'kooka-core' if name == 'avatar' else 'ascent-rx'
-            if (hostdecode.BIN / tool).is_file():
-                return hostdecode.replay(live, name, rest)
         return getattr(livedigital, name)(live, rest)
     return play
 
-SOURCES = {'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}}
+def on_pc(name):
+    """avatar-pc, ascent-pc: decoded by this computer. The names without -pc keep testing the decoder in the goggles."""
+    def play(live, rest):
+        import hostdecode
+        tool = 'kooka-core' if name == 'avatar' else 'ascent-rx'
+        if not (hostdecode.BIN / tool).is_file():
+            raise Trouble(f'Build the native receiver first, see native/README.md. Or use live {name}, which decodes in the goggles.')
+        return hostdecode.replay(live, name, rest)
+    return play
+
+SOURCES = {'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}, **{n + '-pc': on_pc(n) for n in ('avatar', 'ascent')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -353,7 +358,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, radio FILE, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         self.streaming = name in ("iq", "receiver")

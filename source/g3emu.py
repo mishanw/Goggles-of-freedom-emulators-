@@ -242,8 +242,9 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   live receiver PORT       local MPEG-TS video from a receiver on UDP (default 5600)
   live open58              shows the picture of Open58 in the goggles; also: live window NAME, live screen,
                            live camera NAME, live file PATH, live signal, live off; live alone tells how it goes
-  live hdzero              HDZero in guest; live avatar and live ascent prefer native decoders,
+  live hdzero              a raw digital signal, decoded in the goggles by the mod; also: live avatar, live ascent,
                            and each with a recording: live hdzero FILE.cs16
+  live avatar-pc           Avatar decoded by this computer instead of the mod, after building native/; also: live ascent-pc
   live openipc             a made-up OpenIPC signal on the pretend radio, for the mod Falcon; live radio FILE: any recording
   cut                      pulls the battery and puts it back
   off                      switches off

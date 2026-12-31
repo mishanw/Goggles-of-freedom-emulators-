@@ -1,8 +1,9 @@
 # Native Avatar and Ascent replay for G2 and G3
 
-In the emulator console use `live avatar` or `live ascent`. Both use the same
-host code before the G2/G3 live disk. Without native binaries the original
-guest commands remain available. Mod menus still use their original paths.
+In the emulator console use `live avatar-pc` or `live ascent-pc`. Both use the
+same host code before the G2/G3 live disk. `live avatar` and `live ascent`
+still decode inside the goggles, to test a mod's decoder, whether or not the
+native binaries are built. Mod menus still use their original paths.
 No radio, USB device or guest decoder is required for native replay.
 
 Append a filename for Avatar IQP, Ascent FIQ, or Open58 CS16 with JSON
@@ -14,7 +15,8 @@ The offline Kookaburra build uses one thread to avoid macOS worker stack limits.
 
 ## Build and verify
 
-Run from source/ on Apple Silicon with clang, Python 3 and FFmpeg.
+Run from source/ on Apple Silicon or x86-64 Linux with a C++20 compiler,
+Python 3 and FFmpeg. Checked on Ubuntu 24.04 with GCC 13 and FFmpeg 6.1.
 For a fresh checkout, use the exact versions below. The Avatar adapter
 extracts selected source ranges, so a different revision may be incompatible.
 The Linux source bundle includes the adapters. Native binaries must be
@@ -94,7 +96,7 @@ shared host-path measurements, not separate hardware or guest benchmarks.
 
 Rebuild both receiver scripts, then run `sh native/picture.sh` from source/.
 Requires pkg-config and development headers for libavcodec, libavutil and
-libswscale with dynamic sws_scale_frame support (tested with FFmpeg 9.1).
+libswscale (tested with FFmpeg 9.1 and 6.1).
 The picture executable enables this path automatically. Without it the
 original FFmpeg CLI path remains available. Native executables stay local.
 
@@ -126,3 +128,11 @@ The variant changes only the synthetic sender and does not imply a speedup
 on an external transmitter. No startup or physical display guarantee is implied.
 
 For HDZero and analog, see [native CS16 streaming](CS16.md).
+
+## Licences
+
+`stream.cpp` and `iq.cpp` are GPL-2.0-only, because they are built with the code
+of Kookaburra and fpvDROID. `ascent-rx` and `ascent-tx` are built with fpvOS code
+and are AGPL-3.0-or-later. The other files here are MIT. The binaries you build
+carry the licences of the code in them. The texts are in
+`signals/LICENSE-GPL-2.0.txt` and `LICENSE-AGPL-3.0.txt`.

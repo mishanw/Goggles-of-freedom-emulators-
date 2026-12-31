@@ -6,8 +6,9 @@ if [ "$revision" != c9c5c5159b4a4b3cd9704863fe80de91da77d97b ]; then
     echo "Expected Kookaburra c9c5c51. See native/README.md" >&2
     exit 1
 fi
-set --
-case "$(uname -m)" in x86_64|amd64) set -- -msse4.1 ;; esac
+# keep.h uses std::min with a list, but does not include <algorithm> itself. GCC on Linux needs it.
+set -- -include algorithm
+case "$(uname -m)" in x86_64|amd64) set -- "$@" -msse4.1 ;; esac
 # Retain the offline make/decode commands only. Linux joystick and Wi-Fi
 # headers are not portable to Darwin. Input pinned to Kookaburra c9c5c51.
 sed -n '1,13p;15,18p;23,162p;178,190p;253p' "$K/src/main.cpp" > "$PWD/native/offline.cpp"
