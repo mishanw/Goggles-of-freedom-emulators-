@@ -29,7 +29,7 @@ int main(int c, char **v) {
     ar8030_data_scrambler(white, sizeof white);
     const int mcs = 6, pairs = (int)fpvos_burst_pairs((uint32_t)rate_of(mcs), 1), words = 2 * pairs, k = 1152; const size_t bytes = (size_t)words * k / 8, part = bytes / 2, body = part - 7, room = 2 * body - 12;
     fprintf(stderr, "%d words a half burst, %zu bytes of video in it\n", words, room);
-    static ar8030_cf air[LEN]; static uint8_t sent[AR8030_BURST_WORDS * 2][L], zero[1024]; const size_t bursts = s.n / (2 * room) + 1 + 12, lead = 6;
+    static ar8030_cf air[LEN]; static uint8_t sent[AR8030_BURST_WORDS * 2][L], zero[1024]; const size_t bursts = s.n / (2 * room) + 1 + 12, lead = c == 5 && !strcmp(v[4], "--short-preamble") ? 2 : 6;
     const double cyc = 5633.95 * 15.36; const size_t total = (size_t)((bursts + 1) * cyc) / 15360 * 15360 + 15360 * 6; float (*x)[2] = calloc(total, sizeof *x); size_t at = 0; uint8_t seq = 0;
     ar8030_cf *b56 = calloc(LEN, sizeof *b56); ar8030_ci16 *b15 = calloc(LEN * 3, sizeof *b15);
     for (size_t b = 0; b < bursts; b++) {

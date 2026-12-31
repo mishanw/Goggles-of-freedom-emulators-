@@ -8,10 +8,13 @@
 #include "play.h"
 #include "receiver.inc"
 }
-int main() {
+int main(int argc, char **argv) {
+    bool framed = argc == 2 && !strcmp(argv[1], "--framed");
     avrx::Tables tables;
     auto rx = std::make_unique<live::Receiver>(tables, 3,
-        [](const auto &frame, bool, uint64_t) {
+        [framed](const auto &frame, bool, uint64_t) {
+            uint32_t n = frame.size();
+            if (framed) fwrite(&n, sizeof n, 1, stdout);
             fwrite(frame.data(), 1, frame.size(), stdout);
             fflush(stdout);
         });

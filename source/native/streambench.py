@@ -31,10 +31,13 @@ def reader(port, frames, done):
                 frames.append((clock(), digest(data)))
 
 
-def bench(kind, repeats):
+def bench(kind, repeats, short=False):
     with tempfile.TemporaryDirectory() as d:
         path = pathlib.Path(d) / 'test'
-        subprocess.run(h.generate(kind, path), check=True, capture_output=True)
+        cmd = h.generate(kind, path)
+        if short:
+            cmd.append("--short-preamble")
+        subprocess.run(cmd, check=True, capture_output=True)
         data = path.read_bytes()
     ref = subprocess.check_output(['ffmpeg','-v','error','-i',h.ROOT/'signals'/(kind+'.hevc'),
                                    '-vf','scale=960:540','-pix_fmt','rgb24','-f','rawvideo','-'])
@@ -47,7 +50,7 @@ def bench(kind, repeats):
     else:
         stride, dt = 65536, .001
     period = len(data)//stride*dt + (538/27e6 if kind == 'avatar' else 0)
-    frames, starts = [], []
+    frames, starts, payload = [], [], []
     done = threading.Event()
     emu = type('Guest', (), {})()
     source = live.Live(emu)
@@ -74,6 +77,8 @@ def bench(kind, repeats):
                     deadline = start+k*period+(i//stride)*dt
                     time.sleep(max(0,deadline-clock()))
                     if i == 0: starts.append(clock())
+                    if kind == "ascent" and i == (12 if short else 34)*stride:
+                        payload.append(clock())
                     client.sendall(data[i:i+stride])
             elapsed = clock()-start
         time.sleep(.7)
@@ -82,17 +87,25 @@ def bench(kind, repeats):
         thread.join(2)
         source.close()
     ids = [(t, hashes.index(d) if d in hashes else -1) for t,d in frames]
-    print(kind, 'duration',round(elapsed,3),'expected',repeats*len(hashes),'received',len(ids),
+    print(kind + (' short preamble' if short else ''), 'duration',round(elapsed,3),'expected',repeats*len(hashes),'received',len(ids),
           'matched',sum(i>=0 for t,i in ids),'first',round(1000*(ids[0][0]-start),1))
     print("steady frames",sum(starts[2]<=t<starts[-1] for t,i in ids), "of", (repeats-3)*len(hashes))
     delays = [1000*(t-s) for s in starts[1:] for t,i in ids if i==0 and s<=t<s+period]
     if delays:
         print('marker count',len(delays),'median ms',statistics.median(delays),
               'p95',statistics.quantiles(delays,n=20,method='inclusive')[18] if len(delays)>1 else '-')
-    assert ids and any(i>=0 for t,i in ids)
+    if kind == "ascent" and delays:
+        # The first data burst begins in slot 34 (or 12 with two empty bursts).
+        # Include its repeated prefix. Slots are written in 1 ms chunks.
+        payload_delays = [1000*(t-p) for s,p in zip(starts[1:],payload[1:])
+                          for t,i in ids if i==0 and s<=t<s+period]
+        print("first data slot to picture, median ms", statistics.median(payload_delays))
+    assert len(delays) >= (repeats-1)*.9 and all(i>=0 for t,i in ids)
 
 
 if len(sys.argv) > 1 and int(sys.argv[1]) < 4:
     raise SystemExit("At least four repeats required")
 for kind in h.FORMATS:
     bench(kind,int(sys.argv[1]) if len(sys.argv)>1 else 20)
+if "--short-preamble" in sys.argv:
+    bench("ascent", int(sys.argv[1]), True)

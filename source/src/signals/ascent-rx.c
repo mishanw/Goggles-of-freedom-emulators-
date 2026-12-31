@@ -4,9 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-static int n, keys; static void au(const uint8_t *d, size_t len, int key, void *c) { fwrite(d, 1, len, c); fflush(c); n++; keys += key; }
+static int framed, n, keys; static void au(const uint8_t *d, size_t len, int key, void *c) { uint32_t size = len; if (framed) fwrite(&size, sizeof size, 1, c); fwrite(d, 1, len, c); fflush(c); n++; keys += key; }
 static int seen; static void burst(const fpvos_rx_burst_info *i, void *c) { (void)c; if (seen++ < 12) fprintf(stderr, "burst mcs %d packets %d pilots %.2f locked %d\n", i->mcs, i->mac_pkts, i->pcoh, i->rhythm_locked); }
 int main(int c, char **v) {
+    framed = c == 4 && !strcmp(v[3], "--framed");
     if (c < 3) return 2; FILE *f = !strcmp(v[1], "-") ? stdin : fopen(v[1], "rb"), *o = !strcmp(v[2], "-") ? stdout : fopen(v[2], "wb"); if (!f || !o) return 1; setvbuf(o, 0, _IOFBF, 1 << 20); setvbuf(stderr, 0, _IOLBF, 1024); fpvos_rx_config k = { 0 }; k.on_au = au; k.cb_ctx = o; k.on_burst = burst; k.workers = 3; fpvos_rx *r = fpvos_rx_create(&k);
     uint8_t *s = malloc(S2_FIQ_SLOT_BYTES); struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); int m = 0; uint32_t was = 0; while (fread(s, 1, S2_FIQ_SLOT_BYTES, f) == S2_FIQ_SLOT_BYTES) { uint32_t q; memcpy(&q, s, 4); if (q < was) { fpvos_rx_flush(r); fpvos_rx_destroy(r); r = fpvos_rx_create(&k); m = 0; } was = q; fpvos_rx_push_slot_at(r, s, (int64_t)m * 1000000); m++; }
     fpvos_rx_flush(r); clock_gettime(CLOCK_MONOTONIC, &b); fpvos_rx_stats t; fpvos_rx_get_stats(r, &t); fclose(o);

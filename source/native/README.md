@@ -81,3 +81,38 @@ It excludes physical RF, guest scheduling, rendering and panel scanout.
 last period. Avatar uses the upstream 65-burst loop splice. Ascent restarts
 its receiver when slot numbers wrap at each fixture boundary. Results are
 shared host-path measurements, not separate hardware or guest benchmarks.
+
+## Direct HEVC delivery
+
+Rebuild both receiver scripts, then run `sh native/picture.sh` from source/.
+Requires pkg-config and development headers for libavcodec, libavutil and
+libswscale with dynamic sws_scale_frame support (tested with FFmpeg 9.1).
+The picture executable enables this path automatically. Without it the
+original FFmpeg CLI path remains available. Native executables stay local.
+
+The receivers prepend a native-endian uint32 length to each complete
+access unit on the local pipe. The helper passes each packet straight to
+libavcodec with one decoding thread and low delay, scales through libswscale
+and flushes RGB immediately. This avoids demux probing and waiting for the
+next HEVC start code. The TCP IQ format and guest disk protocol are unchanged.
+
+Run `python3 -I tests/direct_picture.py` for byte comparison of all 12 Ascent
+RGB pictures with the CLI reference and validation of bad packet lengths.
+Run `python3 -I native/streambench.py 60 --short-preamble` for both original
+fixtures followed by a separate Ascent transmitter experiment.
+
+| Input | Previous median | Direct median | Direct p95 | First picture | Steady frames | All frames |
+|---|---:|---:|---:|---:|---:|---:|
+| Avatar | 65.8 ms | 35.8 ms | 39.1 ms | 89.4 ms | 1539/1539 | 1616/1620 |
+| Ascent | 75.6 ms | 55.7 ms | 57.9 ms | 54.6 ms | 684/684 | 720/720 |
+| Ascent with two empty bursts | — | 33.1 ms | 34.3 ms | 31.7 ms | 684/684 | 720/720 |
+
+Each row includes 59 repeat markers and measures to the NBD client, before
+guest rendering. All received pictures matched sampled reference fingerprints.
+The original Ascent generator sends six empty bursts. The first picture
+requires over 4,500 bytes and each burst holds 2,252 bytes, so even the
+start of the third payload burst falls beyond 40 ms. From the first slot
+containing video-bearing IQ (slot 34) the median was 21.7 ms. The optional
+two-burst variant reaches that slot at 12 ms, with 21.0 ms median thereafter.
+The variant changes only the synthetic sender and does not imply a speedup
+on an external transmitter. No startup or physical display guarantee is implied.

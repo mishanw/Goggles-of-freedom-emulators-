@@ -88,6 +88,16 @@ def stream(live, rest):
     if not args[0].is_file():
         raise display.Trouble('Build the native receiver first. See native/README.md')
     ff = shutil.which('ffmpeg') or ROOT / 'ffmpeg.exe'
+    if (BIN / 'picture').is_file():
+        args.append('--framed')
+        picture = [BIN / 'picture']
+    else:
+        picture = [
+            ff, '-nostdin', '-loglevel', 'error', '-probesize', '2048',
+            '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1',
+            '-f', 'hevc', '-i', '-', '-an', '-vf', 'scale=960:540',
+            '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'
+        ]
     with socket.socket() as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind(('127.0.0.1', int(port)))
@@ -105,12 +115,7 @@ def stream(live, rest):
                 live.text(kind + ' continuous host IQ')
                 with subprocess.Popen(args, stdin=conn, stdout=subprocess.PIPE) as rx:
                     try:
-                        with subprocess.Popen([
-                            ff, '-nostdin', '-loglevel', 'error', '-probesize', '2048',
-                            '-analyzeduration', '0', '-flags', 'low_delay', '-threads', '1',
-                            '-f', 'hevc', '-i', '-', '-an', '-vf', 'scale=960:540',
-                            '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'
-                        ], stdin=rx.stdout, stdout=subprocess.PIPE) as video:
+                        with subprocess.Popen(picture, stdin=rx.stdout, stdout=subprocess.PIPE) as video:
                             rx.stdout.close()
                             live.child = video
                             try:
