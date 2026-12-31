@@ -25,7 +25,7 @@ enum { CNXN = ID('C', 'N', 'X', 'N'), OPEN = ID('O', 'P', 'E', 'N'), OKAY = ID('
 #define NS 48
 typedef struct { uint32_t cmd, a0, a1, len, sum, magic; } msg_t;
 static struct { uint32_t peer; int fd, ready; pid_t pid; uint8_t *out; size_t n, at; } S[NS];      /* our number of a stream is its place here plus 1 */
-static int port = -1; static uint32_t maxp = 4096;
+static int port = -1, own; static uint32_t maxp = 4096;
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
 static int all(int fd, void *p, size_t n, int wr) { uint8_t *b = p; while (n) { ssize_t k = wr ? write(fd, b, n) : read(fd, b, n); if (k < 0 && errno == EINTR) continue; if (k < 0 && errno == EAGAIN) { struct pollfd f = { fd, wr ? POLLOUT : POLLIN, 0 }; if (poll(&f, 1, 5000) <= 0 || f.revents & POLLHUP) return -1; continue; } if (k <= 0) return -1; b += k; n -= (size_t)k; } return 0; }
@@ -106,7 +106,7 @@ static int service(char *n, pid_t *pid) {
 static void drop(int i, int tell) { if (!S[i].peer) return; if (tell) put(CLSE, (uint32_t)i + 1, S[i].peer, NULL, 0); close(S[i].fd); free(S[i].out); memset(&S[i], 0, sizeof S[i]); }
 static void took(msg_t *m, uint8_t *p) {
     int i = (int)m->a1 - 1, ok = i >= 0 && i < NS && S[i].peer == m->a0;
-    if (m->cmd == CNXN) { for (int k = 0; k < NS; k++) drop(k, 0); maxp = m->a1 < MAXP ? m->a1 : MAXP; static char b[400], v[92] = "goggles"; FILE *f = popen("getprop ro.product.device", "r"); if (f) { if (fgets(v, sizeof v, f)) v[strcspn(v, "\n")] = 0; pclose(f); } int n = snprintf(b, sizeof b, "device::ro.product.name=%s;ro.product.model=emulator;ro.product.device=%s;features=shell_v2,cmd", v, v); put(CNXN, 0x01000001, MAXP, b, (uint32_t)n); }
+    if (m->cmd == CNXN) { for (int k = 0; k < NS; k++) drop(k, 0); maxp = m->a1 < MAXP ? m->a1 : MAXP; static char b[400], v[92] = "goggles"; FILE *f = own ? NULL : popen("getprop ro.product.device", "r"); if (f) { if (fgets(v, sizeof v, f)) v[strcspn(v, "\n")] = 0; pclose(f); } int n = snprintf(b, sizeof b, "device::ro.product.name=%s;ro.product.model=emulator;ro.product.device=%s;features=shell_v2,cmd", v, v); put(CNXN, 0x01000001, MAXP, b, (uint32_t)n); }
     else if (m->cmd == OPEN && m->a0) {
         p[m->len] = 0; int k = 0; while (k < NS && S[k].peer) k++; pid_t pid = 0; int fd = k < NS ? service((char *)p, &pid) : -1; if (fd < 0) { put(CLSE, 0, m->a0, NULL, 0); return; }
         fcntl(fd, F_SETFL, O_NONBLOCK); S[k].peer = m->a0; S[k].fd = fd; S[k].pid = pid; S[k].ready = 1; put(OKAY, (uint32_t)k + 1, m->a0, NULL, 0);
@@ -115,6 +115,7 @@ static void took(msg_t *m, uint8_t *p) {
     else if (m->cmd == WRTE) { if (!ok) { put(CLSE, 0, m->a0, NULL, 0); return; } S[i].out = realloc(S[i].out, S[i].n + m->len); memcpy(S[i].out + S[i].n, p, m->len); S[i].n += m->len; }
 }
 int main(int c, char **v) {
+    if (c > 1 && sscanf(v[1], "fd:%d", &port) == 1) { own = 1; fcntl(port, F_SETFL, O_NONBLOCK); fcntl(port, F_SETFD, FD_CLOEXEC); }      /* the pretend radio's shell gives it a ready line */
     char p[64], n[32]; signal(SIGPIPE, SIG_IGN); signal(SIGCHLD, SIG_IGN);
     const char *want = c > 1 ? v[1] : "adb"; size_t wl = strlen(want);
     for (int w = 0; port < 0; w++) {
@@ -125,7 +126,7 @@ int main(int c, char **v) {
     for (;;) {
         f[0] = (struct pollfd){ port, POLLIN, 0 }; for (int i = 0; i < NS; i++) f[i + 1] = (struct pollfd){ S[i].peer ? S[i].fd : -1, (short)((S[i].ready ? POLLIN : 0) | (S[i].n ? POLLOUT : 0)), 0 };
         poll(f, NS + 1, -1);
-        if (f[0].revents & POLLHUP) { for (int i = 0; i < NS; i++) drop(i, 0); have = 0; usleep(100000); continue; }        /* nobody at the other end */
+        if (own && f[0].revents & POLLHUP) return 0; if (f[0].revents & POLLHUP) { for (int i = 0; i < NS; i++) drop(i, 0); have = 0; usleep(100000); continue; }        /* nobody at the other end */
         if (f[0].revents & POLLIN) { ssize_t k = read(port, in + have, sizeof in - 1 - have); if (k > 0) have += (size_t)k; else if (!k) usleep(50000); }
         while (have >= sizeof(msg_t)) {
             msg_t m; memcpy(&m, in, sizeof m); if (m.magic != ~m.cmd || m.len > MAXP) { memmove(in, in + 1, --have); continue; }       /* the rest of a cut-off message: look for the next */

@@ -37,7 +37,10 @@ head -c 14455 downloads/$P > tmp/k/lib/modules/usbip-core.ko.zst; tail -c 25662 
 for m in usbip-core vhci-hcd virtio_dma_buf drm_shmem_helper virtio-gpu virtio_input; do f=$(find tmp/k/lib/modules -name "$m.ko.zst"); [ -n "$f" ] || continue; cp "$f" $R/system/lib/modules/; echo $m.ko.zst >> $R/system/lib/modules/order; done
 cp etc/init.rc etc/props etc/telemetry.csv $R/system/etc/g3/; cp MODEL $R/system/etc/g3/model
 r=$R/system/etc/g3/radio; mkdir -p $r/root/sys/class/net/wlan0; cp etc/radio/* signals/avatar-tree.hevc $r/; ln -s /system/bin/g3radio $r/ip; ln -s /system/bin/g3radio $r/iwnpi; chmod 755 $r/sh
-if [ $G = g2 ]; then cp etc/init-g2.rc $R/system/etc/g3/init.rc; cp etc/props-g2 $R/system/etc/g3/props; cp bin/g2tools $R/sbin/busybox; rm -f $R/system/bin/runcon; cp bin/g2tools $R/system/bin/runcon; chmod 755 $R/sbin/busybox $R/system/bin/runcon; fi
+if [ $G = g2 ]; then cp etc/init-g2.rc $R/system/etc/g3/init.rc; cp etc/props-g2 $R/system/etc/g3/props; cp bin/g2tools $R/sbin/busybox; rm -f $R/system/bin/runcon; cp bin/g2tools $R/system/bin/runcon; chmod 755 $R/sbin/busybox $R/system/bin/runcon
+    cp bin/g2radio $R/system/bin/; ln -s g2radio $R/system/bin/radio; ln -s g2radio $R/system/bin/fastboot
+    mkdir -p $R/cali/sdr/nvram; for f in rta7_nvram_r2 rf_nvram amt; do echo "emulator stand-in for /cali/sdr/nvram/$f.bin" > $R/cali/sdr/nvram/$f.bin; done
+    grep usbip-core $R/system/lib/modules/order > $R/system/lib/modules/order-usb; grep vhci-hcd $R/system/lib/modules/order >> $R/system/lib/modules/order-usb; grep -v "usbip-core\|vhci-hcd" $R/system/lib/modules/order > tmp/order; mv tmp/order $R/system/lib/modules/order; fi
 if [ $G = n3 ]; then cp etc/props-n3 $R/system/etc/g3/props; fi
 cp $R/system/etc/g3/props $R/system/build.prop
 # a vendor partition with stand-ins for files the real start-up needs; the emulator checks them at every power-on
@@ -47,6 +50,7 @@ for f in etc/selinux/precompiled_sepolicy etc/selinux/vendor_file_contexts firmw
 if [ $G != g2 ]; then      # what a mod loads into the radio chip: any bytes do, the pretend radio only counts them
     mkdir -p $R/cali/sdr/nvram; for f in $W/modem_firmware/sparrow2/bootarea.img $(for n in scp.img share_info.bin pwr.bin cp_nvram.bin ipc.bin dsp.img l1c.img cp.img ap.img; do echo $W/$RF/$n; done) $R/cali/sdr/nvram/amt.bin $R/cali/sdr/nvram/rf_nvram.bin; do printf 'emulator stand-in, not firmware\n' > $f; done
 fi
+[ $G != g2 ] || { yes 'emulator stand-in for bootarea.img' | head -c 188416 > $W/$RF/bootarea.img; }        # the size of the real one, nothing of its content
 (cd $W && find . -type f | sort | xargs sha256sum | sed 's|\./|/vendor/|') > $R/system/etc/g3/vendor.sha256
 fi
 mk() { rm -f "$D/$1.img"; truncate -s $2 "$D/$1.img"; mke2fs -q -F -t ext4 -O ^metadata_csum -L $1 ${3:+-d $3} "$D/$1.img"; }

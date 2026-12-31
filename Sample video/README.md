@@ -8,11 +8,11 @@ To see it in an emulator (needs [ffmpeg](https://ffmpeg.org) on your computer), 
 
 or put `live = file C:\path\to\christmas-tree.mp4` into `settings.txt`. In the HDZero emulator, scan again afterwards if there is no picture.
 
-Works in Goggles 3 (Update 4 and newer), Goggles N3 (Update 3), and the HDZero and Ascent goggles. In Goggles 3 and N3, Esc (BACK) closes the menu in front of the picture.
+Works in Goggles 3 (Update 4 and newer), Goggles 2 (Update 7), Goggles N3 (Update 3), and the HDZero and Ascent goggles. In Goggles 3, Goggles 2 and N3, Esc (BACK) closes the menu in front of the picture.
 
-## Goggles 2 (Update 4)
+## Goggles 2, older versions (Update 4)
 
-This version has no `live` yet, so there is a second file, already unpacked into pictures: `christmas-tree-goggles-2.g3y.gz`. No ffmpeg needed.
+That version has no `live`, so there is a second file, already unpacked into pictures: `christmas-tree-goggles-2.g3y.gz`. No ffmpeg needed.
 
 1. Put it into the emulator's folder `files`, then start the emulator.
 2. In its black window, type these two lines:

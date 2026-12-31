@@ -35,7 +35,7 @@ class Emu:
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
-            if not os.path.exists(f'{work}/{d}.img') or d == 'system' and self._older(): copy(f'{disks}/{d}.img', f'{work}/{d}.img')
+            if not os.path.exists(f'{work}/{d}.img') or d in (('system', 'vendor') if MODEL == 'g2' else ('system',)) and self._older(): copy(f'{disks}/{d}.img', f'{work}/{d}.img')
         self.boots = 0
     def _older(self):
         """goggles made with an earlier emulator get its new system disk; it is never written to, mods and settings are on the others"""
@@ -243,10 +243,11 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   live hdzero              a raw digital signal, decoded in the goggles by the mod; also: live avatar, live ascent,
                            and each with a recording: live hdzero FILE.cs16
   live openipc             a made-up OpenIPC signal on the pretend radio, for the mod Falcon; live radio FILE: any recording
+  radio                    what the pretend radio does; radio help says more (Goggles 2 only)
   cut                      pulls the battery and puts it back
   off                      switches off
-  anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)')
-if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
+  anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)').replace(' (Goggles 2 only)\n  cut', '\n  cut' if MODEL == 'g2' else ' (Goggles 2 only)\n  cut')
+if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  radio', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""
     try: t = open(path, encoding='utf-8-sig', errors='replace').read() if path else ''
@@ -310,7 +311,7 @@ def main():
             elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')
             elif l == 'off': break
-            elif l: print(e.sh(l)[1], end='')
+            elif l: print(e.sh(l, 600)[1], end='')           # a mod's start can take minutes here
     except KeyboardInterrupt: pass
     on[0] = False; L.close()
     if e.p.poll() is None: e.off()

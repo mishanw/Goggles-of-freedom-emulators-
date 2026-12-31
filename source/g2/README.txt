@@ -33,7 +33,7 @@ Put zips into the folder "mods", without unpacking them, and start again:
 2. Mods made for Goggles 2. Others are refused with a message.
 The mods are there about a minute after "Ready": the top line changes to "Tinkerglass is running".
 Wait for that before you press BACK: BACK during start-up skips the mods, as on real goggles.
-Tried so far: that proposal with its Background and Sounds mods.
+Tried so far: that proposal with its Background and Sounds mods, in Update 4 (not again in Update 5).
 Start over with new goggles: delete the folder "my-goggles".
 
 
@@ -47,15 +47,35 @@ Open settings.txt with Notepad. It is read at every start.
 
 YOUR OWN PROGRAMS AND RECORDINGS
 Put files into the folder "files". At the next start they are in /tmp/inbox inside the goggles.
-Type commands in the black window. Example: Naco's receiver and viewer (g2_live, naco_view_g2, a recording
-rec.bin and its logo in "files"), three lines:
-  D=/data/local/tmp/naco; mkdir -p $D; cp /tmp/inbox/* $D; chmod 755 $D/*
-  setprop dji.glasses_service 0; cd /data/local/tmp/naco; (./naco_view_g2 >view.out 2>&1 &)
-  cd /data/local/tmp/naco; (./g2_live --step --threads 3 --canvas mem --file /tmp/inbox/rec.bin >live.out 2>&1 &)
---step: as fast as it can be decoded, here several times slower than real time. With slow = yes leave --step
-out: the picture then runs correctly in the goggles' own, slower time. Set firmware = 01.14 for Naco's programs.
-Take Tinkerglass's zip out of "mods" for this: while it runs, the menu stays on top of the picture.
-setprop dji.glasses_service 1  brings the menu back.
+
+
+THE PRETEND RADIO
+A USB device inside the goggles that behaves like the radio of Goggles 2 as Naco described it. It takes any bytes
+as firmware and runs none of them, so it needs none of DJI's files. Never put real radio images in here.
+It answers only what Naco's analog mod asks. Naco (0.5.31, unchanged) was installed with its own install.sh over
+adb, with placeholder files in place of the radio images, and started and stopped. For that: firmware = 01.14 and
+adb = yes in settings.txt, and no Tinkerglass zip in "mods".
+In the black window:
+  radio                    says what the radio is doing
+  radio channel 5917       the MHz the signal is on (5917 = R8 at power-on); other channels have noise
+  radio signal /data/x.bin plays a recording in Naco's format; "radio signal made-up" goes back
+  radio quick on           reset and loading wait a tenth of the time; "off" = as on real goggles
+A recording for every start: put it into "files" as radio-5732.bin; the number is its MHz.
+A start takes one to two minutes here instead of 32 seconds, and the picture is slower than real time.
+The two radio programs that Naco uploads are not run: the radio has its own. Mistakes in them, and wrong radio
+images, can't show here.
+
+
+LIVE VIDEO
+The goggles can show a live picture that this PC already has, where DJI's own live picture would be.
+From a drone (analog or HDZero), with a USB adapter and Open58 (https://github.com/fredericktky/Open58):
+1. Start Open58-Web.bat and watch a channel there.
+2. Start the emulator. The picture comes by itself (settings.txt says  live = open58).
+From an HDMI capture device or any other app: type  live window NAME  in the black window. NAME is a part
+of the title of that app's window. Or  live screen  for the whole screen,  live off  to stop.
+What this is: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
+Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
+Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 
 
 WHAT IS CONFIRMED, WHAT IS NOT
@@ -67,9 +87,9 @@ There were no Goggles 2 here to compare with. "Confirmed" = somebody else measur
 - Carried over from our Goggles 3 emulator, not checked for Goggles 2: details of the start-up and of the
   screen library.
 - Different: 2 GB of memory (real ones have 512 MB), a newer kernel, much slower.
-- Missing: radio, Wi-Fi chip, video decoder chip, head tracking, USB devices, sound. So no live video, and mods with
-  their own radio program (analog, HDZero, HaloOS, OpenDJI, Naco and others) can't receive anything here.
-  Of those only Naco was tried: its receiver and viewer show a picture from a made-up recording.
+- Pretend: the radio, for Naco's analog mod only (see above). It receives nothing real.
+- Missing: Wi-Fi chip, video decoder chip, head tracking, sound. Mods with another radio program (HDZero, HaloOS,
+  OpenDJI and others) can't receive anything here.
 A mod that works here is NOT proven safe on real goggles.
 A mod that fails here is a good reason not to install it.
 

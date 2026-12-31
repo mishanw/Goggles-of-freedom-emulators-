@@ -15,7 +15,7 @@ The newest version for each pair of DJI goggles, each in its own folder:
 | | Windows | Linux | Version | How to |
 |---|---|---|---|---|
 | [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, pretend radio: OpenIPC and analog mods from their own menus; Avatar, HDZero, Ascent, live video | [readme](source/README.md) |
-| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4 | [readme](source/g2/README.md) |
+| [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%207.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%207.zip) | Update 7, live video, pretend radio | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
 | [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
@@ -92,7 +92,11 @@ Raw HDZero, Walksnail Avatar and Caddx Ascent signals can be fed into the preten
 - **Only made-up signals so far**, no real recording of these three. The radio part of a mod is not tested.
 - [Notes: how it works, what was tested, what is missing](source/SIGNAL-NOTES.md). Short real recordings would help most.
 
-### Live video (Goggles 3 and N3)
+### Pretend radio for Goggles 2 (new)
+
+A USB device inside the goggles that answers the way the Goggles 2 radio does, for testing mods that load their own receiver over USB. Built from Naco's description of the radio, published with Naco's OK. None of Naco's code and none of DJI's files are in it. It was tested with Naco's analog mod in Update 5; Update 7 has the same radio, and only its start and reset were checked again. [How to use it](source/g2/README.md#the-pretend-radio).
+
+### Live video (Goggles 3, Goggles 2 and N3)
 
 The goggles can show a live picture that your computer receives: from [Open58](https://github.com/fredericktky/Open58) with its USB adapter (analog or HDZero), from the window of an HDMI capture device, or the whole screen. Start Open58, watch a channel, start the emulator.
 

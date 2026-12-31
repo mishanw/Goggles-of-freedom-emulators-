@@ -9,6 +9,7 @@ ro.build.display.id=emulator-01.12.0000
 ro.build.version.incremental=6165
 dji.glasses_service=1
 dji.audio_service=1
+dji.sdrs_agent_service=1
 sys.usb.config=rndis,mass_storage,bulk,acm
 sys.usb.state=rndis,mass_storage,bulk,acm
 sys.boot_completed=1
