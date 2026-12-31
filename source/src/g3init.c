@@ -295,7 +295,10 @@ static void sys_make(void) {
     bind_children("/dev/g3/realsys/devices", "/sys/devices", "platform"); mkdir("/sys/devices/platform", 0755);
     bind_children("/dev/g3/realsys/devices/platform", "/sys/devices/platform", NULL);
     bind_children("/dev/g3/realsys/class", "/sys/class", "gpio");
-    if (g2 || v2) goto rest;                                  /* Goggles 2 has no bootmode file, and its radio is wired differently */
+    if (v2) goto rest;
+    if (g2) {                                           /* Goggles 2 has no bootmode file; gpio0 is the radio's reset line */
+        mkdir("/sys/class/gpio", 0755); mkdir("/sys/class/gpio/gpio0", 0755); put("/sys/class/gpio/export", ""); put("/sys/class/gpio/gpio0/direction", "out\n"); put("/sys/class/gpio/gpio0/value", "1\n"); goto rest;
+    }
     mkdir("/sys/devices/platform/soc", 0755); mkdir("/sys/devices/platform/soc/soc:bootmode", 0755); put("/sys/devices/platform/soc/soc:bootmode/bootmode", "0\n");
     mkdir("/sys/class/gpio", 0755);
     static const int pin[] = { 0, 96, 99, 56, 83, 91 };        /* the radio: reset, power, power; the 2.4 GHz module: reset, sync, amplifier */
@@ -305,8 +308,8 @@ rest:
     else mount("selinuxfs", "/sys/fs/selinux", "selinuxfs", 0, 0);
     mount("configfs", "/sys/kernel/config", "configfs", 0, 0);
 }
-static void modules(void) {
-    char b[4096], *save; if (get("/system/lib/modules/order", b, sizeof b) <= 0) return;
+static void modules(const char *list) {
+    char b[4096], *save; if (get(list, b, sizeof b) <= 0) return;
     for (char *l = strtok_r(b, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
         char p[256]; snprintf(p, sizeof p, "/system/lib/modules/%s", l); int fd = open(p, O_RDONLY | O_CLOEXEC);
         if (fd < 0 || (syscall(__NR_finit_module, fd, "", strstr(l, ".zst") ? 4 : 0) && errno != EEXIST)) say("module %s: %s", l, strerror(errno));
@@ -367,7 +370,8 @@ int main(void) {
     symlink("/proc/self/fd", "/dev/fd");
     g2 = is_g2(); n3 = is_n3(); v2 = is_v2(); if (g2) setenv("LD_PRELOAD", "/system/lib64/libg2ashmem.so", 1); say("power-on (Goggles %s emulator, not real goggles)", g2 ? "2" : n3 ? "N3" : v2 ? "V2" : "3");
     mount("tmpfs", "/tmp", "tmpfs", 0, "mode=1777");
-    sys_make(); buttons_make(); modules(); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
+    if (g2) modules("/system/lib/modules/order-usb");         /* before /sys is put together: the pretend radio's USB socket has to be in it */
+    sys_make(); buttons_make(); modules("/system/lib/modules/order"); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
     if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 */
     const char *dv[] = { g2 || v2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display", "/dev/vdec0" }; for (int i = 0; i < 3 - v2; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));

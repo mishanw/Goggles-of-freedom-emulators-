@@ -1,13 +1,14 @@
 """Turns a recording from the TP-Link adapter (Open58: name.cs16 + name.json) into what the tests here can use.
   iqconv.py analog REC.cs16 OUT.iqp [seconds]   the Analog mod's own recording format (15.36 MS/s, one phase byte a sample): analog_view -r OUT.iqp
+  iqconv.py radio-g2 REC.cs16 radio-5732.bin [seconds]   what the pretend radio of the Goggles 2 emulator plays (Naco's records, 7.68 MS/s). The number in the name is the MHz it is on
   iqconv.py side   REC.cs16 OUT.csv [step ms]   signal strength over time, busy share, centre and width, as tgbb-0.2 rows. No picture needed, works for any system
   iqconv.py avatar REC.cs16 OUT.iqp [seconds]   as Kookaburra's radio program gives it (27 MS/s, 6+6 bits, 0.501 MHz beside the middle)
   iqconv.py ascent REC.cs16 OUT.fiq [seconds]   as the fpvOS mod's radio program gives it (1 ms pieces at 15.36 MS/s, -0.480 MHz beside the middle), for ascent-rx
   iqconv.py radio  REC.cs16 OUT.iq  [seconds]   for the pretend radio in the goggles (`live radio`): FIQ1 header, 15.36 MS/s, one antenna
 Needs numpy. The levels are relative (dBFS as the adapter gave them), not dBm."""
-import json, struct, sys, uuid
+import json, os, struct, sys, uuid
 import numpy as np
-FS = 15.36e6
+FS = 15.36e6                  # and at most 8192 samples in a frame: the mod's buffer holds no more, longer ones tear the picture or end it
 def meta(p):
     j = json.load(open(p[:-5] + '.json')); return j['sample_rate'], j.get('centre_hz', 0), j.get('shift_hz', 0)
 def blocks(p, n, limit=None):
@@ -71,6 +72,14 @@ def radio(src, out, seconds=None):
         fp.write(struct.pack('<IHHIIBBBBi', 0x31514946, 1, 64, int(FS), mhz, 4, 1, 1, 0, 0).ljust(64, b'\0'))
         for y in resample(src, FS, 0, seconds): n += len(y); fp.write(np.clip(np.rint(np.stack([y.real, y.imag], 1) * gain), -127, 127).astype(np.int8).tobytes())
     print(f'{n / FS:.2f} s written to {out}')
+def radio_g2(src, out, seconds=None):
+    """phase at 15.36 MS/s -> every second sample -> phase steps, 11520 in each record"""
+    t = out + '.iqp'; analog(src, t, seconds); b = open(t, 'rb').read(); os.unlink(t); i = 0; p = []
+    while i + 16 <= len(b): n = struct.unpack_from('<IHBBHHI', b, i)[4]; p.append(np.frombuffer(b, np.uint8, n, i + 16)); i += 16 + n
+    d = np.diff(np.concatenate(p)[::2])
+    with open(out, 'wb') as f:
+        for k in range(len(d) // 11520): f.write(struct.pack('<4I', 0x32474D46, k, 11520, 0) + d[k * 11520:(k + 1) * 11520].tobytes())
+    print(f'{len(d) // 11520} records, {len(d) / 7.68e6:.2f} s')
 def side(src, out, step=20):
     fs, centre, shift = meta(src); n = int(fs * step / 1000); win = 1024; w = np.hanning(win); rows = []; avg = np.zeros(win); lv = []
     for i, x in blocks(src, n):
@@ -91,5 +100,5 @@ def side(src, out, step=20):
     print(f'{len(p)} steps of {step} ms, {(f[1] - f[0]) / 1e6:.1f} MHz wide around {(centre + f.mean()) / 1e6:.1f} MHz, floor {d(floor):.1f}, top {d(top):.1f} dBFS, {"comes in bursts" if bursty else "steady"}')
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) < 3 or a[0] not in ('analog', 'side', 'avatar', 'ascent', 'radio'): sys.exit(__doc__)
-    globals()[a[0]](a[1], a[2], *map(float, a[3:4]))
+    if len(a) < 3 or a[0] not in ('analog', 'side', 'avatar', 'ascent', 'radio', 'radio-g2'): sys.exit(__doc__)
+    globals()[a[0].replace('-', '_')](a[1], a[2], *map(float, a[3:4]))

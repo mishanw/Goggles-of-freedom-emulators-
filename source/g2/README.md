@@ -40,10 +40,11 @@ Home screen: right = menu, up = camera settings, down = shortcuts, BACK = Tinker
 
 ## Settings
 
-The file `settings.txt` holds three choices, read at every start:
+The file `settings.txt` holds these choices, read at every start:
 
 - `firmware`: 01.12 (build 10.00.81.84, for pull request 266) or 01.14 (build 10.00.81.97, for Naco's mod). Only the version numbers differ in here.
 - `adb = yes`: the adb program of this computer reaches the pretend goggles, as `emulator-5554` (the start says which). `shell`, `push`, `pull`, `exec-out` and `forward` to tcp ports are there; `reboot` and `remount` are not. Only this computer can connect, and there is no password. Name the target, for example `adb -s emulator-5554 shell`, so that a script never picks real goggles on the USB cable. `getprop ro.serialno` says `EMULATOR-G2`.
+- `live = ...`: live video, see below.
 - `slow = yes`: a second in the goggles lasts as long as this computer needs for it. Heavy video programs then keep up, and everything takes longer.
 
 The same as options: `sh start.sh --firmware 01.14 --adb --slow`.
@@ -57,21 +58,62 @@ Put zips into the folder `mods`, packed as they are, and run `sh start.sh` again
 
 The mods are there about a minute after "Ready": the top line changes to "Tinkerglass is running". Wait for that before you press BACK: **BACK during start-up skips the mods**, as on real goggles.
 
-Tried so far: pull request 266 as of 30 December 2026 with its Background and Sounds mods. It installs, starts healthy again after power-on, and its pages work with swipes and taps.
+Tried so far: pull request 266 as of 30 December 2026 with its Background and Sounds mods, in Update 4 (not tried again in Update 5). It installs, starts healthy again after power-on, and its pages work with swipes and taps.
 
-**Mods that bring their own radio program** (analog, HDZero, Walksnail receivers, HaloOS, OpenDJI and others) need the radio chip. There is none here, and none of them has been tried.
+**Mods that bring their own radio program** (HDZero, Walksnail receivers, HaloOS, OpenDJI and others) need the radio chip. The pretend radio below answers only what Naco's analog mod asks; no other one has been tried.
 
 ## Your own programs and recordings
 
 Put files into the folder `files`. At the next start they are in `/tmp/inbox` inside the goggles (read-only; copy a program to `/data/local/tmp` and `chmod 755` it). Or use `push` or adb while they run.
 
-**Naco**, the analog mod for Goggles 2, runs in parts. Its receiver (`g2_live --file`) decoded a made-up test signal and its viewer (`naco_view_g2`) showed it; its menu opens. Version 0.5.31, both built from its code without changes. Its start script was not tried: it loads a changed program into the radio chip over USB, and there is no such chip here. It is made for firmware 01.14: set that in `settings.txt`. With both programs, a recording and the logo in `files`:
+## Live video
 
-    D=/data/local/tmp/naco; mkdir -p $D; cp /tmp/inbox/* $D; chmod 755 $D/*
-    setprop dji.glasses_service 0; cd /data/local/tmp/naco; (./naco_view_g2 >view.out 2>&1 &)
-    cd /data/local/tmp/naco; (./g2_live --step --threads 3 --canvas mem --file /tmp/inbox/rec.bin >live.out 2>&1 &)
+The emulator can show a live picture that this computer already has, where DJI's own live picture would be.
 
-`--step` takes the recording as fast as it can be decoded, here several times slower than real time. With `slow = yes` leave `--step` out: 6 seconds of signal were then decoded in 6.03 seconds of the goggles' own time, and the picture was timed to the panel as on real ones (59.94 Hz, 3465 x 1144). `setprop dji.glasses_service 1` brings the menu back. Take Tinkerglass's zip out of `mods` for this: while it runs, the menu stays on top of the picture.
+**From a drone, with [Open58](https://github.com/fredericktky/Open58) and its USB adapter (analog or HDZero):** start Open58, watch a channel there, then start the emulator. The picture comes by itself (`live = open58` in `settings.txt`). Close Open58's own page if this computer is slow.
+
+**From an HDMI capture device or any app:** `live = window NAME` shows the window with NAME in its title. `live = screen` shows the main screen, `live = camera NAME` opens a capture device directly (needs ffmpeg).
+
+While the goggles run, type the same after the word `live`: `live window OBS`, `live off`. `live` alone says what is shown and how many pictures a second arrive.
+
+**What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). The pretend radio below is separate: its signal is recorded, not live. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
+
+## The pretend radio
+
+A USB device inside the goggles that behaves like the radio of Goggles 2 as Naco described it: it disappears and comes back with `gpio0`, takes a boot file, takes fastboot, answers in a shell, and sends samples. It is a real USB device for the kernel, so programs that use `/dev/bus/usb` directly work unchanged. It needs none of DJI's files: **any bytes are taken as firmware**, and nothing of them is run.
+
+**Naco** (the analog mod, 0.5.31, built from its code without changes) was installed with its own `install.sh` over adb, with placeholder files in place of the radio images, started and stopped. Set `firmware = 01.14` and `adb = yes` in `settings.txt`, take Tinkerglass's zip out of `mods`, then:
+
+    SERIAL=emulator-5554 ./install.sh --boot --stock --images FOLDER
+    (switch the goggles off and on)     hold 3
+
+`FOLDER` holds `cp_m1_plain.img`, `normal_adb_plain.img`, `info_plain.img` and `tune.bin`, any content, and their `SHA256` (`sha256sum *.img tune.bin > SHA256`). Never put real radio images in here; they are not needed.
+
+In the terminal, or in `adb shell`:
+
+| Command | What it does |
+|---|---|
+| `radio` | says what the radio is doing |
+| `radio channel 5917` | the MHz the signal is on (5917 = R8 at power-on). On other channels there is noise |
+| `radio signal /data/x.bin` | plays a recording in Naco's format, in a loop; `radio signal made-up` goes back to the test picture |
+| `radio quick on` | reset and loading wait a tenth of the time; `off` = as on real goggles |
+
+These choices last until the power goes off. A recording that is there at every start: put it into `files` as `radio-5732.bin`; the number is its MHz. `tools/iqconv.py radio-g2` makes one from a TP-Link recording (needs numpy).
+
+The emulator's processor is slow: a start takes one to two minutes instead of 32 seconds, and the picture runs slower than real time and can tear. The radio waits for the goggles, so nothing is lost. `slow = yes` works with the radio too; a start then takes about as long. Naco's automatic fine tuning reads the signal and retunes, but because everything is late here it can judge a step too early and take it back.
+
+What it does, and where that comes from:
+
+| Part | State |
+|---|---|
+| USB numbers, interfaces 6 and 10, boot loader, order of the flash steps, 45 s without DJI's service, shell answers, size and pace of the samples, channel numbers | after Naco's description and code |
+| Junk in the command word after power-on | there at every power-on, as Naco saw it |
+| Interfaces 0 to 5 and 7 to 9, USB names | filled in, they do nothing |
+| Waits | rounded: 10 s from the last flash step, 23 s back to the normal radio |
+| `pigeon_tune`, `pigeon_iq_direct`, `devmem` in the radio's shell | our own stand-ins. The uploaded files must be there, but are **not** run: a mistake in them can't show here |
+| Contents of radio images | not looked at: a wrong image can't show here |
+| `/system/bin/fastboot`, `/cali` and `bootarea.img` | stand-ins of our own |
+| Reception, heat, the real radio | not imitated |
 
 ## What is confirmed for Goggles 2, and what is not
 
@@ -93,7 +135,8 @@ There were no Goggles 2 here to compare with. "Confirmed" means that somebody el
 | Menu names and gestures | from DJI's manual; look and exact order are our own |
 | How the saved command is read and deleted; files the start depends on; screen library's other calls | carried over from our Goggles 3 emulator, not checked for Goggles 2 |
 | Memory (2 GB here, 512 MB on real ones), kernel (6.8 here, 4.9 on real ones), speed | different. A mod that needs too much memory will not be noticed here |
-| Radio, Wi-Fi chip, video decoder chip, head tracking, USB devices, sound | missing |
+| Radio | pretend, see above |
+| Wi-Fi chip, video decoder chip, head tracking, sound | missing |
 | Battery, fan and temperature readings | made up |
 
 **A mod that works here is NOT proven safe on real goggles.** A mod that fails here is a good reason not to install it.
@@ -106,7 +149,7 @@ There were no Goggles 2 here to compare with. "Confirmed" means that somebody el
 
 - `native/` (decoders you build for this computer): `iq.cpp` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. The rest of `native/` is MIT.
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
-- Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
+- Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 and six of its modules (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - Facts about Goggles 2 come from LAP87's pull request 266 to [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass), the notes of Naco (nacofpv) and DJI's manual. Thank you. None of their code is in here.
 
 See [native HDZero and analog IQ](native/CS16.md) for the host decoder, sample sender and latency results.

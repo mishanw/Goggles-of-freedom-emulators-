@@ -8,6 +8,8 @@ service g3files /system/bin/g3adbd files
 service g3syslog /system/bin/g3syslog /system/etc/g3/telemetry.csv
 service dji_audio /system/bin/sleep 1000000
 service dji_hdvt_gnd /system/bin/sleep 1000000
+service g2radio /system/bin/g2radio
+service dji_sdrs_agent /system/bin/sleep 1000000
 service g3live /system/bin/g3live
     oneshot
 service g3play /system/bin/g3play /tmp/inbox/replay/video.g3y
@@ -20,3 +22,7 @@ on property:dji.audio_service=0
     stop dji_audio
 on property:dji.audio_service=1
     start dji_audio
+on property:dji.sdrs_agent_service=0
+    stop dji_sdrs_agent
+on property:dji.sdrs_agent_service=1
+    start dji_sdrs_agent
