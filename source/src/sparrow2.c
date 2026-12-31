@@ -172,13 +172,19 @@ static void breathe(double *due, double len, int patient) {          /* not fast
 #define OUT 0x8b
 struct req { uint32_t magic, cmd, a[4]; }; struct rsp { uint32_t magic, cmd, status, len; }; struct frame { uint32_t magic; uint16_t seq; uint8_t fmt, shift; uint16_t n, peak; uint32_t lost; };
 static int reply(int t, uint32_t cmd, uint32_t st, const void *d, uint32_t n) { const struct rsp r = { 0x494a444f, cmd, st, n }; return give(t, 11, &r, sizeof r) || (n && give(t, 11, d, n)) ? -1 : 0; }
+static int report, proved, kept, row;                 /* how long the report is, in bytes */
 static void stream(int t, const struct req *q) {
-    static uint8_t b[70000]; static int8_t x[65536 * 8 / 8 * 8]; static uint8_t phase[256][256]; static uint16_t seq; static double due; static int armed; const uint32_t fl = q->a[3], frames = q->a[0] ? q->a[0] : 256, four = q->a[1] == 15; uint32_t n = q->a[2] ? q->a[2] : 32752;
+    static uint8_t b[70000]; static int8_t x[65536 * 8 / 8 * 8]; static uint8_t phase[256][256]; static uint16_t seq; static double due; static int armed; const uint32_t fl = q->a[3], frames = q->a[0] & 0xffff ? q->a[0] & 0xffff : 256, four = (q->a[1] & 255) == 15;     /* above them Analog 0.9 tells where the picture's fields are */
+    /* The report after a request is 14 words for older mods (Analog to 0.4, Falcon) and 18 for Analog 0.9, and nobody says which. 0.9 shows itself by what it asks; else a stream that is begun anew without having been closed, before a third request, was the wrong guess */
+    if ((fl & 0x200000 && q->a[2] == 2016) || q->a[0] >> 16 || q->a[1] >> 8) report = 72, proved = 1; else if (!(fl & 2)) { if (kept && !proved) report ^= 72 ^ 56; row = 0; } if (++row >= 3) proved = 1; kept = fl & 4;
+    if (fl & 0x200000 && q->a[2] == 2016) { const struct rsp no = { 0x494a444f, 15, 0, 72 }; const uint32_t z[18] = { 0x53505149 }; kept = 0; if (!give(t, 11, &no, sizeof no)) give(t, 11, z, sizeof z); return; }     /* 0.9 asks the radio's second core to combine the antennas: "it does not answer", the mod then does it itself */
+   
+    uint32_t n = q->a[2] ? q->a[2] : 32752;
     if (!phase[0][1]) for (int i = 0; i < 256; i++) for (int j = 0; j < 256; j++) phase[i][j] = (uint8_t)lrint(atan2((int8_t)j + .5, (int8_t)i + .5) * 128 / M_PI);
     const int wide = !!(fl & 0x40400000), fmt = wide ? 9 : fl & 1 ? 2 : four && fl & 0x80 ? 4 : four && fl & 0x40 ? 3 : 1, size = fmt == 4 ? 8 : fmt == 3 ? 2 : 1, pre = fmt == 3 ? 4 : 0; if (fmt == 4 && n > 3966) n = 3966; if (n > 65520 / (unsigned)size) n = 65520 / (unsigned)size;
     const double rate = wide ? 27e6 : 15.36e6; if (wide) n = n > 21152 ? 21152 : n & ~1u;
-    uint32_t tot = wide ? n * 3 / 2 + 16 : (n * (unsigned)size + (unsigned)pre + 16) & ~1023u; if (tot < 1024) tot = 1024; if (!wide) n = (tot - 16 - (unsigned)pre) / (unsigned)size; const uint32_t len = wide ? tot : n * (unsigned)size + (unsigned)pre + 16; const int cont = fl & 2 && armed; uint32_t st[14] = { 0x53505149 }; if (!cont) due = now();
-    const struct rsp r = { 0x494a444f, 15, n | (unsigned)fmt << 16 | (unsigned)cont << 24, frames * len + sizeof st }; armed = 0; air_open(); state("%s, %d MHz, gain %d dB\n", LIFE[life], mhz(), (int8_t)(*cell(GAIN) >> 24)); if (give(t, 11, &r, sizeof r)) return;
+    uint32_t tot = wide ? n * 3 / 2 + 16 : (n * (unsigned)size + (unsigned)pre + 16) & ~1023u; if (tot < 1024) tot = 1024; if (!wide) n = (tot - 16 - (unsigned)pre) / (unsigned)size; const uint32_t len = wide ? tot : n * (unsigned)size + (unsigned)pre + 16; const int cont = fl & 2 && armed; uint32_t st[18] = { 0x53505149 }; if (!cont) due = now();
+    const struct rsp r = { 0x494a444f, 15, n | (unsigned)fmt << 16 | (unsigned)cont << 24, frames * len + (unsigned)report }; armed = 0; air_open(); state("%s, %d MHz, gain %d dB\n", LIFE[life], mhz(), (int8_t)(*cell(GAIN) >> 24)); if (give(t, 11, &r, sizeof r)) return;
     static double t0; static uint64_t done, sent; if (!cont) { t0 = now(); done = sent = 0; }
     for (uint32_t i = 0; i < frames; i++) {
         struct frame *h = (struct frame *)b; int peak = 0; uint8_t *p = b + 16 + pre; const int s8x4 = fmt == 4;
@@ -187,10 +193,10 @@ static void stream(int t, const struct req *q) {
         breathe(&due, n / rate, sent > 1100000);        /* the first 70 ms go at once: a search listens to 65 channels for that long */ if (give(t, 11, b, len)) return; st[1]++; st[2] += n; done += n; sent += n;
         if (now() - t0 > 4) { char s[64]; int f = open(DIR "/speed", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644); if (f >= 0) { (void)!write(f, s, (size_t)snprintf(s, sizeof s, "%.0f\n", rate * (now() - t0) / (double)done)); close(f); } t0 = now(); done = 0; }
     }
-    st[4] = (uint32_t)(n * frames / (rate / 1000)); st[7] = 400000; armed = fl & 4; give(t, 11, st, sizeof st);
+    st[4] = (uint32_t)(n * frames / (rate / 1000)); st[7] = 400000; armed = fl & 4; give(t, 11, st, (size_t)report);
 }
 static void hooked(int t) {
-    double up = now(); int late = 0;
+    double up = now(); int late = 0; report = 56; proved = kept = row = 0;
     while (t == turn) {
         struct box *m = take(t, 100); if (!late && now() - up > .3) { pthread_mutex_lock(&mu); words(RUNNING, sizeof RUNNING / sizeof *RUNNING); *cell(TUNED) = 0x0a00; pthread_mutex_unlock(&mu); late = 1; } if (!m) continue;
         const struct req *q = (const struct req *)m->b; if (m->ep != 11 || m->len < sizeof *q || q->magic != 0x494a444f) { free(m); continue; }
