@@ -110,6 +110,8 @@ def run(live, arg, raw=False):
     port, _, path = arg.partition(' ')
     if not path or not port.isdecimal() or not 1 <= int(port) <= 65535:
         raise ValueError('Use live flight fpv PORT VIDEO_FILE')
+    if not hasattr(time, 'clock_gettime_ns'):
+        raise ValueError('Live camera requires the same POSIX host as tgemu')
     with socket.socket(type=socket.SOCK_DGRAM) as sock, ExitStack() as stack:
         if raw:
             f = stack.enter_context(open(path,'rb',buffering=0))

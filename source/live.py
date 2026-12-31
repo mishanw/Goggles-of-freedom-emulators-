@@ -248,7 +248,11 @@ def on_pc(name):
     return play
 
 def flight(live, rest):
-    from native.flight import source
+    try:
+        from native.flight import source
+    except ModuleNotFoundError as x:
+        if x.name not in ('native', 'native.flight'): raise
+        raise Trouble('live flight is only in the Goggles 2 and Goggles 3 emulators.')
     source(live, rest)
 
 
