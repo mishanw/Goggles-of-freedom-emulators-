@@ -266,7 +266,10 @@ static void tick(void) {
 static void usb_in(void) {
     uint32_t h[12]; if (all(us, h, 48, 0)) { say("the USB driver hung up"); gone(); return; } for (int i = 0; i < 10; i++) h[i] = ntohl(h[i]);
     if (h[0] == 2) { int e = -1; for (int i = 1; i < 16; i++) for (unsigned k = in[i].a; k != in[i].b; k++) if (in[i].q[k & 255].s == h[5]) { for (unsigned j = k; j + 1 != in[i].b; j++) in[i].q[j & 255] = in[i].q[(j + 1) & 255]; in[i].b--; e = i; goto found; }
-found:; uint32_t r[12] = { htonl(4), htonl(h[1]), 0, 0, 0, htonl((uint32_t)(e < 0 ? 0 : -ECONNRESET)) }; all(us, r, 48, 1); return; }
+found:  /* A cancelled transfer is first given back as a finished, empty one, then the cancelling is answered with "nothing left to do". Given back by that answer itself, a transfer of more than 16 KB (the
+         * kernel keeps those in pieces) crashes the kernel in vhci_recv_ret_unlink -> dma_direct_unmap_sg, and every program that uses the radio then hangs (6.8.0-166). */
+        if (e >= 0) reply(h[5], -ECONNRESET, NULL, 0, 0);
+        uint32_t r[12] = { htonl(4), htonl(h[1]), 0, 0, 0, 0 }; all(us, r, 48, 1); return; }
     const uint32_t s = h[1], ep = h[4], len = h[6]; const int dir = h[3] != 0;
     if (!ep) { uint8_t junkb[4096]; if (!dir) for (uint32_t l = len; l;) { uint32_t k = l < sizeof junkb ? l : sizeof junkb; if (all(us, junkb, k, 0)) return; l -= k; } control(s, (uint8_t *)&h[10], dir ? len : 0); return; }
     if (dir) { if (in[ep & 15].b - in[ep & 15].a >= 256) reply(s, -EPIPE, NULL, 0, 0); else in[ep & 15].q[in[ep & 15].b++ & 255] = (urb_t){ s, len }; return; }
