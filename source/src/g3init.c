@@ -374,6 +374,8 @@ int main(void) {
     sys_make(); buttons_make(); modules("/system/lib/modules/order"); { const char *v = "/sys/devices/platform/vhci_hcd.0"; if (!g2 && !access("/dev/g3/realsys/devices/platform/vhci_hcd.0", F_OK)) { mkdir(v, 0755); mount("/dev/g3/realsys/devices/platform/vhci_hcd.0", v, NULL, MS_BIND, NULL); } }
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
     if (!v2) unlink("/dev/mem"); int mem = n3 || v2 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 */
+    /* that file is no real memory, so the list of memory names only what the file has, all of it taken: Analog 0.9 looks for free memory there, maps it from /dev/mem and would run off the file's end */
+    if (mem >= 0) { int m = open("/dev/g3/iomem", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0444); if (m >= 0) { dprintf(m, "00000000-03ffffff : System RAM\n  00000000-03ffffff : reserved\n"); close(m); if (mount("/dev/g3/iomem", "/proc/iomem", NULL, MS_BIND, NULL)) say("iomem: %s", strerror(errno)); } }
     const char *dv[] = { g2 || v2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display", "/dev/vdec0" }; for (int i = 0; i < 3 - v2; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));
 
     { struct ifreq q = { .ifr_name = "lo" }; int k = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0); if (k >= 0) { q.ifr_flags = IFF_UP | IFF_RUNNING; if (ioctl(k, SIOCSIFFLAGS, &q)) say("lo: %s", strerror(errno)); close(k); } }      /* programs in here talk to each other through 127.0.0.1 */
@@ -418,7 +420,7 @@ int main(void) {
         int st; pid_t pid;
         while ((pid = waitpid(-1, &st, WNOHANG)) > 0)
             for (int i = 0; i < ns; i++) if (S[i].pid == pid) {
-                svc_t *s = &S[i]; s->pid = 0; kill(-pid, SIGKILL);
+                svc_t *s = &S[i]; s->pid = 0; if (!s->oneshot) kill(-pid, SIGKILL);      /* as Android 9's init (Service::Reap): what a oneshot service started lives on */
                 if (WIFSIGNALED(st)) say("service %s ended by signal %d", s->name, WTERMSIG(st)); else say("service %s ended, exit %d", s->name, WEXITSTATUS(st));
                 if (s->oneshot || (s->disabled && !s->restart)) { s->disabled = 1; svc_state(s, "stopped"); } else { s->restart = 1; svc_state(s, "restarting"); }
             }

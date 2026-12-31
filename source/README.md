@@ -38,6 +38,16 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
+**New in Update 9 (Goggles 3; there was no public Update 8):**
+
+- **Themes** starts and recolours the pretend menu. Before, it could not start, and that kept the other mods from starting too.
+- **Memory:** as much in all as real goggles have (about 450 MB), where it was 2 GB. A mod that takes far too much is now stopped, and Tinkerglass goes back to the normal menu. **More of it is free than on real goggles:** DJI's own programs are not in here. About 330 MB are available with mods running; one real pair showed 109 MB. So a mod that fits here can still be too big there. If a mod ends by itself or a picture never comes, try `memory = 2048` in `settings.txt`.
+- **Menu:** when Tinkerglass itself is killed, the menu stays on and the mods come back, as on Android 9. Before, the screen stayed dark.
+
+- **Analog 0.9** works. It asks the pretend radio in a newer way and looks for the radio's memory and DJI's aircraft list, which were not there: it crashed or showed nothing. Older Analog versions still work. The radio's second core, which can combine the four antennas for 0.9, is not pretended: the mod then does it itself, as it would on goggles where that core doesn't answer.
+
+The first three gaps showed when we put the fault tests of [tgemu](https://github.com/tinkerglass-org/tgemu), the Tinkerglass team's own emulator, on this one.
+
 Open a mod's menu entry as a tap would (inside): `echo analog.0 > /data/tinkerglass/run/menu/.l; mv /data/tinkerglass/run/menu/.l /data/tinkerglass/run/menu/launch-test-1-1`
 
 ## Real receiver video on Goggles 2 and 3

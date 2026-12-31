@@ -17,7 +17,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-int EwProcessSignals(void);
+int EwProcessSignals(void); int CoreRoot__DoesNeedUpdate(void *); uint32_t EwPackColor(int, int, int, int);
 int duss_hal_initialize(void *); int duss_hal_device_open(const char *, void *, void **); int duss_hal_device_start(void *, void *);
 int duss_hal_mem_alloc(void *, void **, uint32_t, uint32_t, uint32_t, uint32_t); int duss_hal_mem_map(void *, void **);
 int duss_hal_display_open(void *, void **, uint8_t); int duss_hal_display_aquire_plane(void *, uint8_t, int8_t *);
@@ -26,13 +26,18 @@ int duss_hal_display_push_frame(void *, int8_t, void *); int duss_hal_display_pl
 #define H 1080
 #define U32(p, o) (*(uint32_t *)((uint8_t *)(p) + (o)))
 #define PTR(p, o) (*(void **)((uint8_t *)(p) + (o)))
+/* one of our colours; the colour DJI's menu has in its place goes through the engine first, where a theme may change it */
+static uint32_t tint(uint32_t ours, uint32_t stock) {
+    uint32_t p = EwPackColor(stock >> 16 & 255, stock >> 8 & 255, stock & 255, 255), rgb = (p & 255) << 16 | (p & 0xff00) | (p >> 16 & 255);
+    return rgb == stock ? ours : (ours & 0xff000000u) | rgb;
+}
 #define WHITE 0xffffffffu
-#define GREY 0xff9aa4abu
-#define YELLOW 0xffffcc00u
+#define GREY tint(0xff9aa4abu, 0x737373)
+#define YELLOW tint(0xffffcc00u, 0xffcc00)
 #define ORANGE 0xffff8a1fu
-#define PANEL 0xf21b1d20u
-#define DARK 0xff0c0d0fu
-#define SEL 0xff34383du
+#define PANEL tint(0xf21b1d20u, 0x171717)
+#define DARK tint(0xff0c0d0fu, 0x0d0d0d)
+#define SEL tint(0xff34383du, 0x323232)
 #define GREEN 0xff7fd6a0u
 static int8_t gui = 2;                                  /* the menu's layer: 2 on Goggles 3, 5 on Goggles 2 */
 static cv_t C[2], *c = C; static uint8_t desc[2][0x330]; static void *disp; static int cur;
@@ -343,6 +348,7 @@ int main(void) {
     int p = open(PL_PATH, O_RDWR | O_CLOEXEC); if (p >= 0) { G = mmap(0, sizeof(plane_t) * PL_N, PROT_READ | PROT_WRITE, MAP_SHARED, p, 0); if (G == MAP_FAILED) G = NULL; close(p); }
     for (int i = 0; i < NT; i++) def[i] = T[i].val; load(); if (G) G[7].pad[0] = (uint8_t)T[item("Display", "Brightness")].val;
     struct pollfd f[3] = { { open("/dev/input/event0", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { open(g2 ? "/dev/input/event7" : "/dev/input/event3", O_RDONLY | O_NONBLOCK | O_CLOEXEC), POLLIN, 0 }, { input_named(g2 ? "g3-mouse" : "ext_touch"), POLLIN, 0 } };
+    static long root[512];                                  /* what the engine calls its root: mods only pass it on */
     int tx = 0, ty = 0, moved = 0, touched = 0; menu_load(); view = MENU; show_tab(nt == 5 && n3); draw();      /* the menu is open from the start, so that nobody takes the home screen for a fault */
     for (int round = 0;; round++) {
         int dirty = 0; struct input_event e; poll(f, 3, 50);
@@ -355,6 +361,7 @@ int main(void) {
         if (moved) { moved = 0; dirty |= point(tx, ty, 0); }
         if (round % 10 == 0 && live_look()) { dirty = 1; if (*live && view == MENU && (!touched || round - touched > 200)) { view = HOME; inside = 0; } }      /* a picture came: the menu makes room, unless somebody is using it */
         if (round % 10 == 5 && chip_look()) { dirty = 1; if (chip && view == MENU && (!touched || round - touched > 200)) { view = HOME; inside = 0; } }
+        dirty |= CoreRoot__DoesNeedUpdate(root);
         if (dirty || round % 100 == 0) draw();
         EwProcessSignals();
     }

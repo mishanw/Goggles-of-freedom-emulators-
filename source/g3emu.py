@@ -40,7 +40,8 @@ def native():
 
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
-    def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False):
+    def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False, memory=0):
+        self.memory = memory or {'g3': 512, 'v2': 3072}.get(MODEL, 2048)       # MB. Goggles 3: 512 leaves 453 MB in all, real ones have 450; with 2048 a mod that eats memory took so long that Tinkerglass never saw a crash loop
         self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None; self.fast = not slow and native()
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
@@ -75,7 +76,7 @@ class Emu:
         for n in 'cqfv' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
         self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfv'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
-        a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', *(['-accel', 'hvf'] if self.fast else ['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '3072' if MODEL == 'v2' else '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
+        a = [qemu(), '-M', 'virt', '-cpu', 'host' if self.fast else cpu(), '-smp', '4', *(['-accel', 'hvf'] if self.fast else ['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', str(self.memory), '-kernel', f'{self.src}/kernel', '-nodefaults',
              '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} ' + ('mem=2G ' + 'g3.slow=1 ' * bool(self.slow) if MODEL == 'v2' else '') + ('video=Virtual-1:%dx%d ' % self.size if MAC else '') + self.append,       # a Mac's window begins at 640 x 480 and would make the goggles' screen as small
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
@@ -315,10 +316,12 @@ def main():
             import g3install
             try: install(o.work, zips, o.only.split(',') if o.only else None); open(seen, 'w').write(now)
             except g3install.Bad as x: print('\nNOT INSTALLED:', x, '\n')
+    mb = s.get('memory', ''); mb = int(mb) if mb.isdigit() and 512 <= int(mb) <= 8192 else 0
+    if s.get('memory') and not mb: print('settings.txt: memory must be a number of MB between 512 and 8192, so the usual amount is used.')
     size = (2400,1080) if o.big else None
     if native_view and not o.big:
         size = (1024 if o.no_window else 1280,576)
-    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
+    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb, memory=mb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)

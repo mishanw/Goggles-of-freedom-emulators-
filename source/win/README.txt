@@ -69,6 +69,11 @@ All in slow motion, 30 to 90 times slower than real. If a search finds nothing, 
 Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
 Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 
+New in Update 9: the THEMES mod works. Memory is as big as on real goggles, about 450 MB (it was 2 GB), but more of it is free,
+because DJI's own programs are not in here: a mod that fits here can still be too big for real goggles. If a mod ends by itself
+or a picture never comes, try "memory = 2048" in settings.txt. The menu stays on when Tinkerglass itself is killed.
+The newest Analog mod (0.9) works too.
+
 
 WHAT IT CAN'T DO
 - The radio is pretended: it always starts, never gets hot and hears a clean signal. There is no Wi-Fi chip.
