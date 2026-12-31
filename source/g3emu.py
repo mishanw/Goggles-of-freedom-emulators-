@@ -263,9 +263,12 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   key BACK                 also OK, UP, DOWN, LEFT, RIGHT
   push file /data/x        copies a file into the goggles;  pull /data/x file  gets one out
   shot picture.png         saves the picture
+  latency [COUNT]          G2/G3: mark live video or use idle test cards (default 30)
   live file-rate PATH      follow recording timestamps at 960x540
   live iq analog PORT      optional display size after port: 4:3 (default), 16:9 or inset
-  live iq MODE PORT        local TCP IQ: hdzero, hdzero-narrow, analog, avatar or ascent
+  live iq MODE PORT        local TCP IQ: hdzero, hdzero-narrow, analog, iqp, avatar or ascent
+  live iq iqp 5706         analog IQP1. Optional antenna=0..3. CS16/IQP controls:
+                           gain=100 noise=0 mute=0 period=1000 seed=1 (percent, ms)
   live receiver PORT       local MPEG-TS video from a receiver on UDP (default 5600)
   live open58              shows the picture of Open58 in the goggles; also: live window NAME, live screen,
                            live camera NAME, live file PATH, live signal, live off; live alone tells how it goes
@@ -339,6 +342,13 @@ def main():
                     elif c == 'shot': print(e.shot(os.path.abspath(l[5:].strip())))
                     else: v = [x.strip('"') for x in shlex.split(l, posix=not WIN)]; print(getattr(e, c)(v[1], v[2]))
                 except (KeyError, IndexError, ValueError, OSError, RuntimeError) as x: print('That did not work:', x, '\n' + HELP if isinstance(x, (KeyError, IndexError, ValueError)) else '')
+            elif c == 'latency' and MODEL in ('g2','g3'):
+                try:
+                    from native.display_probe import measure
+                    print('RGB queue to QEMU framebuffer (includes polling):',
+                          measure(e, L, int(w[1]) if len(w) > 1 else 30))
+                except (ImportError, ValueError, RuntimeError, OSError) as x:
+                    print('Display test:', x)
             elif c == 'live' and MODEL == 'v2': print('The FPV Goggles V2 have no live picture from this computer. Put a radio-FREQUENCY.cs16 file into the folder files, see README.')
             elif c == 'live' and len(w) == 1: print(L.status())
             elif c == 'live': L.start(l[5:])

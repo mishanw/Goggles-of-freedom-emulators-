@@ -147,7 +147,7 @@ There were no Goggles 2 here to compare with. "Confirmed" means that somebody el
 
 ## Licences
 
-- `native/` (decoders you build for this computer): `iq.cpp` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. The rest of `native/` is MIT.
+- `native/` (decoders you build for this computer): `iq.cpp`, `iqp.h`, `channel.h` (with [fpvDROID](https://github.com/Auburn/fpvDROID)) and `stream.cpp` (with [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv)) are GPL-2.0-only, text in `signals/LICENSE-GPL-2.0.txt`. The rest of `native/` is MIT.
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 and six of its modules (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - Facts about Goggles 2 come from LAP87's pull request 266 to [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass), the notes of Naco (nacofpv) and DJI's manual. Thank you. None of their code is in here.
@@ -158,3 +158,5 @@ For recordings, `live file-rate PATH` follows source timestamps at 960×540.
 Use `live file PATH` for 1280×720 at 30 fps. The guest can skip pictures if
 it falls behind. Native analog IQ accepts an optional display size after
 the port, for example `live iq analog 5705 inset`. See [CS16](native/CS16.md).
+
+See [display timing, analog IQP and signal degradation](native/TESTING.md) for `latency 30`, `live iq iqp 5706` and reproducible tests.

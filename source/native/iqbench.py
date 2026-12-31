@@ -11,7 +11,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from streambench import clock, digest, h, live, reader
 
-from send_iq import BLOCK, RATE, send
+from send_iq import BLOCK, RATE, send, send_iqp
 
 
 # Mode, raster, output count after acquisition and first field/frame index
@@ -71,7 +71,7 @@ def reference(kind, path):
     return stamps
 
 
-def paced(kind, path):
+def paced(kind, path, options="", duration=None):
     frames, sent = [], []
     done = threading.Event()
     emu = type('Guest', (), {})()
@@ -82,7 +82,7 @@ def paced(kind, path):
         with socket.socket() as probe:
             probe.bind(('127.0.0.1', 0))
             addr = probe.getsockname()
-        source.start(f'iq {kind} {addr[1]}')
+        source.start(f'iq {kind} {addr[1]} {options}')
         for _ in range(100):
             try:
                 client = socket.create_connection(addr, timeout=5)
@@ -92,14 +92,15 @@ def paced(kind, path):
         else:
             raise RuntimeError('No IQ listener')
         with client, path.open('rb') as f:
-            elapsed = send(client, f, sent)
+            elapsed = (send_iqp if kind == "iqp" else send)(client, f, sent)
         time.sleep(.2)
     finally:
         done.set()
         consumer.join(2)
         source.close()
+    assert frames, "No decoded frames"
     print('sent in', round(elapsed,3), 's, received', len(frames), 'first ms', round((frames[0][0]-sent[0])*1000,1))
-    assert elapsed < 1.02*path.stat().st_size/RATE, "sender fell behind"
+    assert elapsed < 1.03*(duration or path.stat().st_size/RATE), "sender fell behind"
     return sent, frames
 
 

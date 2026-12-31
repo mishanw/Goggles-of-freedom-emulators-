@@ -74,7 +74,7 @@ def replay(live, kind, rest):
         display.video(live, ['-re', '-stream_loop', '-1', '-i', str(clip)], kind + ' host replay')
 
 
-RAW = ('hdzero', 'hdzero-narrow', 'analog')
+RAW = ('hdzero', 'hdzero-narrow', 'analog', 'iqp')
 DROID = BIN / 'droid-build'
 
 
@@ -102,10 +102,34 @@ def direct(live, rx, kind, size):
             live.check()
             live.show(w, h, data, size)
         live.check()
-        if rx.wait():
+        status = rx.wait()
+        if kind == 'iqp' and status in (2, 3):
+            raise RuntimeError('Invalid or truncated analog IQP1 stream' if status == 2
+                               else 'Selected antenna unavailable in this IQP recording')
+        if status:
             raise RuntimeError(f'{kind} decoder exited with status {rx.returncode}')
     finally:
         live.child = None
+
+
+def channel_options(kind, options):
+    from live import Trouble
+    limits = {'gain': (0, 100), 'noise': (0, 100), 'mute': (0, 60000),
+              'period': (1, 60000), 'seed': (1, 2147483647)}
+    if kind == 'iqp':
+        limits['antenna'] = (0, 3)
+    values = {}
+    for option in options:
+        key, _, value = option.partition('=')
+        if kind not in RAW or key not in limits or key in values:
+            raise Trouble(f'Unsupported or duplicate option for {kind}: {key}')
+        lo, hi = limits[key]
+        if not (value.isascii() and value.isdigit() and len(value) <= 10 and lo <= int(value) <= hi):
+            raise Trouble(f'{key} requires an integer from {lo} through {hi}')
+        values[key] = int(value)
+    if values.get('mute', 0) > values.get('period', 1000):
+        raise Trouble('mute must not exceed period (milliseconds)')
+    return options
 
 
 def stream(live, rest):
@@ -113,17 +137,16 @@ def stream(live, rest):
     import live as display
     import socket
     parts = rest.split()
-    aspect = '4:3'
-    if len(parts) == 3 and parts[0] == 'analog':
-        aspect = parts.pop()
-        if aspect not in ANALOG_SIZES:
-            raise display.Trouble('Use live iq analog PORT [4:3|16:9|inset]')
-    if (len(parts) != 2 or parts[0] not in (*FORMATS, *RAW) or not parts[1].isascii()
+    if (len(parts) < 2 or parts[0] not in (*FORMATS, *RAW) or not parts[1].isascii()
             or not parts[1].isdigit() or len(parts[1]) > 5 or not 1024 <= int(parts[1]) <= 65535):
-        raise display.Trouble('Use live iq MODE PORT (avatar, ascent, hdzero, hdzero-narrow, analog, ports 1024-65535)')
-    kind, port = parts
+        raise display.Trouble('Use live iq MODE PORT (avatar, ascent, hdzero, hdzero-narrow, analog, iqp)')
+    kind, port, *options = parts
+    aspect = '4:3'
+    if kind in ('analog', 'iqp') and options and options[0] in ANALOG_SIZES:
+        aspect = options.pop(0)
     size = (1920, 1080) if kind == "hdzero" else ANALOG_SIZES[aspect]
     args = [DROID / 'iq-rx', kind] if kind in RAW else [BIN / (kind + '-rx')]
+    args.extend(channel_options(kind, options))
     if kind == 'ascent':
         args.extend(['-', '-'])
     if not args[0].is_file():

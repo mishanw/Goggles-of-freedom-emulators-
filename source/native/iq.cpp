@@ -2,6 +2,7 @@
 // Centered 40 MS/s CS16 input, little-endian width/height and RGB24 output.
 #include <fpvdroid/analog.h>
 #include <fpvdroid/hdzero.h>
+#include "iqp.h"
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -29,20 +30,26 @@ static void picture(const uint8_t *pixels, int w, int h) {
 
 int main(int argc, char **argv) {
     static_assert(std::endian::native == std::endian::little);
-    if (argc != 2) return 2;
+    Channel channel;
+    if (argc < 2 || !channel.configure(argc, argv)) return 2;
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
     constexpr size_t block = 32768;
     std::vector<int16_t> iq(block * 2);
-    auto read = [&] { return fread(iq.data(), 4, block, stdin); };
+    auto read = [&] {
+        size_t n = fread(iq.data(), 4, block, stdin);
+        channel.apply(iq.data(), n, 40000);
+        return n;
+    };
     std::string_view kind(argv[1]);
-    if (kind == "analog") {
+    if (kind == "analog" || kind == "iqp") {
         std::vector<std::complex<float>> samples(block);
-        kp::FrontEnd decoder(40e6, 0, [](const kp::Frame &f) {
+        kp::FrontEnd decoder(kind == "iqp" ? 20e6 : 40e6, 0, [](const kp::Frame &f) {
             picture(f.data, f.width, f.height);
         }, {}, {.comb = true});
+        if (kind == "iqp") return read_iqp(decoder, channel);
         while (size_t n = read()) {
             for (size_t i = 0; i < n; i++)
                 samples[i] = {iq[2*i] / 16.f, iq[2*i+1] / 16.f};

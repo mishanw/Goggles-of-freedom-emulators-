@@ -253,6 +253,7 @@ class Live:
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
     SIZE = 16 << 20
     STALE_SECONDS = .5
+    mark = None
     streaming = False
     last_picture = None
     replaced = 0
@@ -271,6 +272,8 @@ class Live:
                 self.last_picture = time.monotonic()
                 if 'picture' in self.queue:
                     self.replaced += 1
+            if self.mark is not None:
+                b = self.mark(w, h, b, size)
             self.queue['picture'] = (1, w, h, *size, b)
             self.cv.notify_all()
 
