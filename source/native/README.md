@@ -66,7 +66,10 @@ One sender at a time. Disconnect to reset decoder state or use `live off`.
 The host sends RGB at 960×540 to the live disk and retains only the newest
 picture. No guest mod, USB radio or tuner is involved. Use a trusted sender
 on a single-user machine. The local TCP listener has no authentication.
-A stalled producer can leave the last picture visible. Bench use only.
+When IQ or receiver video stops producing pictures for 500 ms, the LIVE
+disk clears the stale image on its next poll. Type `live` for picture age,
+disk read rate and the count of unread frames replaced by newer ones.
+No samples are invented to bridge a gap. Bench use only.
 
 Run `python3 -I native/streambench.py 60` for the paced loopback test.
 The sender repeats generated signals at their native sample rate. A TCP

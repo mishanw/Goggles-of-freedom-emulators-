@@ -231,6 +231,10 @@ class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
     SIZE = 16 << 20
+    STALE_SECONDS = .5
+    streaming = False
+    last_picture = None
+    replaced = 0
     def __init__(self, emu, tell=lambda t: print(f'[live] {t}', flush=True)):
         self.emu, self.tell, self.what, self.child, self.said = emu, tell, '', None, None; self.cv = threading.Condition(); self.queue = {}; self.shown = 0; self.times = []; self.thread = None; self.dead = False; self.n = 0; self.now = (0, 0, 0, 0, 0, b''); self.lock = threading.Lock()
         self.s = socket.socket(); self.s.bind(('127.0.0.1', 0)); self.s.listen(2); emu.live = self.s.getsockname()[1]; threading.Thread(target=self._serve, daemon=True).start()
@@ -240,10 +244,35 @@ class Live:
     def wait(self, s): time.sleep(s); self.check()
     def say(self, t):
         if t != self.said: self.said = t; self.tell(t)
-    def show(self, w, h, b, size): self.put('picture', (1, w, h, *size, b))
+    def show(self, w, h, b, size):
+        with self.cv:
+            if self.streaming:
+                self.last_picture = time.monotonic()
+                if 'picture' in self.queue:
+                    self.replaced += 1
+            self.queue['picture'] = (1, w, h, *size, b)
+            self.cv.notify_all()
+
     def none(self):
-        with self.cv: self.queue.pop('picture', None)
-        if self.shown: self.shown = 0; self.put('off', (2, 0, 0, 0, 0, b''))
+        with self.cv:
+            self.queue.pop('picture', None)
+            self.last_picture = None
+            self.times = []
+            if self.shown:
+                self.shown = 0
+                self.put('off', (2, 0, 0, 0, 0, b''))
+
+    def _picture_timeout(self):
+        # A blocked decoder cannot clear its own image. The disk reader
+        # continues requesting headers, even when no samples arrive.
+        if self.last_picture is None:
+            return .5
+        left = self.STALE_SECONDS - (time.monotonic() - self.last_picture)
+        if left <= 0:
+            self.none()
+            return 0
+        return min(left, .5)
+
     def text(self, t): self.put('text', (3, 0, 0, 0, 0, t.encode('ascii', 'replace')[:190]))
     def put(self, k, m):
         with self.cv: self.queue[k] = m; self.cv.notify_all()
@@ -262,10 +291,16 @@ class Live:
         """the next message, or after half a second that there is none"""
         with self.cv:
             if self.now[0] == 4 and self.queue.get('raw') is self.now: del self.queue['raw']; self.cv.notify_all()       # taken
-            if not self.queue: self.cv.wait(.5)
+            timeout = self._picture_timeout()
+            if not self.queue and timeout:
+                self.cv.wait(timeout)
+                self._picture_timeout()
             k = next((k for k in ('off', 'text', 'raw', 'picture') if k in self.queue), None); m = self.now = (0, 0, 0, 0, 0, b'') if not k else self.queue[k] if k == 'raw' else self.queue.pop(k)
+            if k == 'picture':
+                self.shown += 1
+                self.times = (self.times + [time.monotonic()])[-60:]
         self.n = self.n % 0xffffffff + 1
-        if k == 'picture': self.shown += 1; self.times = (self.times + [time.time()])[-60:]
+
         return (struct.pack('<8I', 0x564c3347, *m[:5], len(m[5]), self.n) + (m[5] if m[0] == 3 else b'')).ljust(4096, b'\0')
     def _talk(self, c):
         def get(n):
@@ -294,7 +329,25 @@ class Live:
                 c.sendall(struct.pack('>IIQ', 0x67446698, 0, h)); c.sendall(d); len(d) < n and c.sendall(bytes(n - len(d)))
         except (OSError, struct.error): pass
         finally: c.close()
-    def rate(self): t = [x for x in self.times if x > time.time() - 5]; return (len(t) - 1) / (t[-1] - t[0]) if len(t) > 2 else 0
+    def rate(self):
+        cutoff = time.monotonic() - 5
+        t = [x for x in self.times if x > cutoff]
+        return (len(t) - 1) / (t[-1] - t[0]) if len(t) > 2 and t[-1] > t[0] else 0
+
+    def status(self):
+        with self.cv:
+            result = f'live = {self.what or "off"}'
+            if self.streaming:
+                if self.last_picture is None:
+                    return result + ', waiting for picture'
+                age = time.monotonic() - self.last_picture
+                if age >= self.STALE_SECONDS:
+                    return result + ', stalled'
+                result += f', last decoded {age * 1000:.0f} ms ago, {self.replaced} replaced before read'
+            if self.what and not self.what.startswith(('signal', 'hdzero')):
+                result += f', {self.rate():.0f} pictures a second'
+            return result
+
     # -- for the user
     def start(self, line):
         """open58 | window NAME | ... | off"""
@@ -303,6 +356,8 @@ class Live:
         if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
+        self.streaming = name in ("iq", "receiver")
+        self.replaced = 0
         def run():
             while True:
                 try: self.check(); SOURCES[name](self, rest)
@@ -317,4 +372,6 @@ class Live:
         with self.cv: self.cv.notify_all()
         if t and t is not threading.current_thread(): t.join(6)
         self.none()
+        self.streaming = False
+        self.what = ""
     def close(self): self.stop(); self.dead = True; self.s.close()

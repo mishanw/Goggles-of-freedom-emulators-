@@ -308,7 +308,7 @@ def main():
                     else: v = [x.strip('"') for x in shlex.split(l, posix=not WIN)]; print(getattr(e, c)(v[1], v[2]))
                 except (KeyError, IndexError, ValueError, OSError, RuntimeError) as x: print('That did not work:', x, '\n' + HELP if isinstance(x, (KeyError, IndexError, ValueError)) else '')
             elif c == 'live' and MODEL == 'v2': print('The FPV Goggles V2 have no live picture from this computer. Put a radio-FREQUENCY.cs16 file into the folder files, see README.')
-            elif c == 'live' and len(w) == 1: print(f'live = {L.what or "off"}' + ('' if not L.what or L.what.startswith(('signal', 'hdzero')) else f', {L.rate():.0f} pictures a second'))
+            elif c == 'live' and len(w) == 1: print(L.status())
             elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')
             elif l == 'off': break
