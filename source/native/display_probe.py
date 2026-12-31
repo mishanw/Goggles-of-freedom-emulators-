@@ -37,8 +37,8 @@ def measure(emu, live, count=30):
     if not 2 <= count <= 200:
         raise ValueError('Choose 2 to 200 pictures')
     if live.what:
-        if live.what.split()[0].lower() not in ('iq', 'receiver', 'file', 'file-rate', 'avatar-pc', 'ascent-pc'):
-            raise ValueError('Use live off or a host IQ, receiver, file or -pc source')
+        if live.what.split()[0].lower() not in ('flight', 'iq', 'receiver', 'file', 'file-rate', 'avatar-pc', 'ascent-pc'):
+            raise ValueError('Use live off or flight, a host IQ, receiver, file or -pc source')
         return track(emu, live, count)
     samples = []
     dumps = 0

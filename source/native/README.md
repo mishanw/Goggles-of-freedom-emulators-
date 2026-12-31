@@ -133,6 +133,6 @@ For HDZero and analog, see [native CS16 streaming](CS16.md).
 
 `stream.cpp` and `iq.cpp` are GPL-2.0-only, because they are built with the code
 of Kookaburra and fpvDROID. `ascent-rx` and `ascent-tx` are built with fpvOS code
-and are AGPL-3.0-or-later. The other files here are MIT. The binaries you build
+and are AGPL-3.0-or-later. The optional [tgemu bridge](FLIGHT.md) `tg_link.py` is AGPL-3.0-or-later. The other files here are MIT. The binaries you build
 carry the licences of the code in them. The texts are in
 `signals/LICENSE-GPL-2.0.txt` and `LICENSE-AGPL-3.0.txt`.

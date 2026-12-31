@@ -264,6 +264,9 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   push file /data/x        copies a file into the goggles;  pull /data/x file  gets one out
   shot picture.png         saves the picture
   latency [COUNT]          G2/G3: mark live video or use idle test cards (default 30)
+  live flight udp PORT     G2/G3: tgemu instruments (loopback, default 14550)
+  live flight replay FILE  timed CSV or tgemu packed NPZ
+  live flight camera FILE  running tgemu video file, camera_full=true
   live file-rate PATH      follow recording timestamps at 960x540
   live iq analog PORT      optional display size after port: 4:3 (default), 16:9 or inset
   live iq MODE PORT        local TCP IQ: hdzero, hdzero-narrow, analog, iqp, avatar or ascent

@@ -3,6 +3,7 @@
 | Part | Licence |
 |---|---|
 | everything in `source/`, except the lines below | MIT, [LICENSE-MIT.txt](LICENSE-MIT.txt) |
+| `source/native/tg_link.py` | AGPL-3.0-or-later, [text](source/LICENSE-AGPL-3.0.txt). Uses a separate [tgemu](https://github.com/tinkerglass-org/tgemu) checkout. |
 | `source/src/sdcap.c`, `source/g3install.py` | AGPL-3.0-or-later, [source/LICENSE-AGPL-3.0.txt](source/LICENSE-AGPL-3.0.txt) |
 | `source/signals/ascent-tx`, `ascent-rx`, `source/src/signals/ascent-*.c`, `ar8030_burst_test_data.c` | AGPL-3.0-or-later, with code of the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) by bkleiner (d21180d) |
 | `source/signals/avatar-tree.hevc` | MIT, a clip of our own sample video |
