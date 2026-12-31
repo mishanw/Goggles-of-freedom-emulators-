@@ -153,3 +153,8 @@ There were no Goggles 2 here to compare with. "Confirmed" means that somebody el
 - Facts about Goggles 2 come from LAP87's pull request 266 to [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass), the notes of Naco (nacofpv) and DJI's manual. Thank you. None of their code is in here.
 
 See [native HDZero and analog IQ](native/CS16.md) for the host decoder, sample sender and latency results.
+
+For recordings, `live file-rate PATH` follows source timestamps at 960×540.
+Use `live file PATH` for 1280×720 at 30 fps. The guest can skip pictures if
+it falls behind. Native analog IQ accepts an optional display size after
+the port, for example `live iq analog 5705 inset`. See [CS16](native/CS16.md).

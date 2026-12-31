@@ -172,16 +172,16 @@ def x11(live, name):
     video(live, a, f'Live from this computer: {name or "the screen"}')
 
 # ---- everything ffmpeg can open ----
-def video(live, args, what, feed=None, fast=False):
+def video(live, args, what, feed=None, fast=False, source_rate=False):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
     if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'In a new Terminal window:  brew install ffmpeg   then start the emulator again.' if MAC else 'sudo apt install ffmpeg'))
-    W, H = (960, 540) if fast else (1280, 720)
+    W, H = (960, 540) if fast or source_rate else (1280, 720)
     f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2'
     if fast:
         f = 'fps=30,' + f
-    elif not feed:
+    elif not feed and not source_rate:
         f += ',fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, *(['-fps_mode', 'passthrough'] if source_rate else []), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
     if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:
@@ -213,10 +213,10 @@ def camera(live, name):
         a = ['-f', 'avfoundation', '-framerate', '30', '-i', f'{m[0][0] if m else 0}:none']
     else: a = ['-f', 'v4l2', '-i', name or '/dev/video0']
     video(live, a, f'Live from the capture device {name}'[:120])
-def file(live, path):
+def file(live, path, source_rate=False):
     path = path.strip('"')
     if not os.path.isfile(path): raise Trouble(f'There is no file {path}')
-    video(live, ['-re', '-stream_loop', '-1', '-i', path], 'A video file, not live: ' + os.path.basename(path)[:80])
+    video(live, ['-re', '-stream_loop', '-1', '-i', path], 'A video file, not live: ' + os.path.basename(path)[:80], source_rate=source_rate)
 def receiver(live, rest):
     port = rest or '5600'
     if not re.fullmatch('[0-9]{1,5}', port) or not 1024 <= int(port) <= 65535:
@@ -247,7 +247,7 @@ def on_pc(name):
         return hostdecode.replay(live, name, rest)
     return play
 
-SOURCES = {'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}, **{n + '-pc': on_pc(n) for n in ('avatar', 'ascent')}}
+SOURCES = {'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'file-rate': lambda l, r: file(l, r, True), 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}, **{n + '-pc': on_pc(n) for n in ('avatar', 'ascent')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -374,8 +374,8 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, radio FILE, off'); return
-        if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, file-rate PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, radio FILE, off'); return
+        if name in ('window', 'file', 'file-rate') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         self.streaming = name in ("iq", "receiver")
         self.replaced = 0

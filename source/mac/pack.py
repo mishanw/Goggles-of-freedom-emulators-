@@ -70,10 +70,24 @@ for n in sorted(has):
     if not n or n.endswith(('/', '.bat', '.cmd')) or n == 'emulator/windows.py': continue
     b = z.read(f'{top}/{n}'); f = n.rsplit('/', 1)[-1]
     if n.startswith('emulator/') and n.count('/') == 1 and f in CODE: continue
-    if n == 'README.txt': b = readme(b.decode())
+    if n == 'README.txt':
+        b = readme(b.decode())
+        if title in ('Goggles 2', 'Goggles 3'):
+            b += ('\nFor source-rate playback use live file-rate PATH (960x540).\n'
+                  'For optional native IQ decoders, see emulator/native/README.md and CS16.md.\n'
+                  'Run their build commands from the emulator folder.\n')
     elif n == 'settings.txt': b = settings(b.decode())
     elif f.endswith('.txt') and n.startswith(('mods/', 'files/', 'sd-card/')): b = b.replace(b'\r\n', b'\n')
     put(n, b, 0o755 if z.getinfo(f'{top}/{n}').external_attr >> 16 & 0o111 or n.endswith('.sh') else 0o644)
 for f, p in CODE.items(): put(f'emulator/{f}', open(os.path.join(*p), 'rb').read())
 if not brand: put('emulator/start.py', rd('win', 'windows.py').replace('What START.bat runs', 'What START.command runs'))
+if title in ('Goggles 2', 'Goggles 3'):
+    # Only ship reproducible sources, never local builds or dependency checkouts.
+    for folder, names in {
+        'native': 'README.md CS16.md CMakeLists.txt iq.cpp iqbench.py send_iq.py avatar.sh build.sh picture.sh picture.c stream.cpp streambench.py bench.py',
+        'src/signals': 'ascent-rx.c ascent-tx.c ar8030_burst_test_data.c',
+        'tests': 'direct_picture.py native_replay.py receiver.py stream_recovery.py display_modes.py',
+    }.items():
+        for f in names.split():
+            put(f'emulator/{folder}/{f}', rd(folder, f))
 o.close(); print(dst, os.path.getsize(dst))

@@ -91,15 +91,16 @@ def rgb_frames(pipe):
         yield w, h, data
 
 
-def direct(live, rx, kind):
+ANALOG_SIZES = {'4:3': (1440, 1080), '16:9': (1920, 1080), 'inset': (1280, 960)}
+
+
+def direct(live, rx, size):
     live.child = rx
     try:
         live.check()
         for w, h, data in rgb_frames(rx.stdout):
             live.check()
-            # Analog and narrowband video are 4:3. Wide HDZero carries
-            # anamorphic camera video in a 960x720 sample grid.
-            live.show(w, h, data, (1920 if kind == 'hdzero' else 1440, 1080))
+            live.show(w, h, data, size)
         live.check()
         if rx.wait():
             raise RuntimeError(f'{kind} decoder exited with status {rx.returncode}')
@@ -112,10 +113,16 @@ def stream(live, rest):
     import live as display
     import socket
     parts = rest.split()
+    aspect = '4:3'
+    if len(parts) == 3 and parts[0] == 'analog':
+        aspect = parts.pop()
+        if aspect not in ANALOG_SIZES:
+            raise display.Trouble('Use live iq analog PORT [4:3|16:9|inset]')
     if (len(parts) != 2 or parts[0] not in (*FORMATS, *RAW) or not parts[1].isascii()
             or not parts[1].isdigit() or len(parts[1]) > 5 or not 1024 <= int(parts[1]) <= 65535):
         raise display.Trouble('Use live iq MODE PORT (avatar, ascent, hdzero, hdzero-narrow, analog, ports 1024-65535)')
     kind, port = parts
+    size = (1920, 1080) if kind == "hdzero" else ANALOG_SIZES[aspect]
     args = [DROID / 'iq-rx', kind] if kind in RAW else [BIN / (kind + '-rx')]
     if kind == 'ascent':
         args.extend(['-', '-'])
@@ -152,7 +159,7 @@ def stream(live, rest):
                 with subprocess.Popen(args, stdin=conn, stdout=subprocess.PIPE) as rx:
                     try:
                         if picture is None:
-                            direct(live, rx, kind)
+                            direct(live, rx, size)
                         else:
                             with subprocess.Popen(picture, stdin=rx.stdout, stdout=subprocess.PIPE) as video:
                                 rx.stdout.close()

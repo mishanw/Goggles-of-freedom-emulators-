@@ -263,6 +263,8 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   key BACK                 also OK, UP, DOWN, LEFT, RIGHT
   push file /data/x        copies a file into the goggles;  pull /data/x file  gets one out
   shot picture.png         saves the picture
+  live file-rate PATH      follow recording timestamps at 960x540
+  live iq analog PORT      optional display size after port: 4:3 (default), 16:9 or inset
   live iq MODE PORT        local TCP IQ: hdzero, hdzero-narrow, analog, avatar or ascent
   live receiver PORT       local MPEG-TS video from a receiver on UDP (default 5600)
   live open58              shows the picture of Open58 in the goggles; also: live window NAME, live screen,

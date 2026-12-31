@@ -159,3 +159,8 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 See [continuous IQ and native Avatar and Ascent replay](native/README.md) for G2/G3 host builds and benchmarks.
 
 See [native HDZero and analog IQ](native/CS16.md) for the host decoder, sample sender and latency results.
+
+For recordings, `live file-rate PATH` follows source timestamps at 960×540.
+Use `live file PATH` for 1280×720 at 30 fps. The guest can skip pictures if
+it falls behind. Native analog IQ accepts an optional display size after
+the port, for example `live iq analog 5705 inset`. See [CS16](native/CS16.md).

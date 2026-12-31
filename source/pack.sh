@@ -15,7 +15,7 @@ case "$M" in
         mkdir -p "$L/native"
         cp native/README.md native/avatar.sh native/build.sh native/picture.sh native/stream.cpp native/picture.c native/bench.py native/streambench.py "$L/native/"
         cp native/CS16.md native/CMakeLists.txt native/iq.cpp native/iqbench.py native/send_iq.py "$L/native/"
-        cp tests/stream_recovery.py tests/direct_picture.py tests/native_replay.py tests/receiver.py "$L/tests/"
+        cp tests/display_modes.py tests/stream_recovery.py tests/direct_picture.py tests/native_replay.py tests/receiver.py "$L/tests/"
         ;;
 esac
 [ $M = v2 ] && { find "$L/tests" -name '*.py' -exec rm {} +; cp tests/v2.py "$L/tests/"; rm -rf "$L/signals" "$L/v2/bin/UPDATE"; find "$L/bin" -type f ! -name g3boot -exec rm {} +; cp -r v2 "$W/source/"; rm -f "$W"/source/v2/README* "$W/source/v2/emulator-overview.png"; }
