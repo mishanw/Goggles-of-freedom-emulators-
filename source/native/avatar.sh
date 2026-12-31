@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+K=${1:-native/deps/kooka}
+test "$(cut -c1-7 "$K/revision" 2>/dev/null || git -C "$K" rev-parse --short=7 HEAD)" = c9c5c51
+# Retain the offline make/decode commands only. Linux joystick and Wi-Fi
+# headers are not portable to Darwin. Input pinned to Kookaburra c9c5c51.
+sed -n '1,13p;15,18p;23,162p;178,190p;253p' "$K/src/main.cpp" > "$PWD/native/offline.cpp"
+echo 'return 2; }' >> native/offline.cpp
+# Honor an explicit kHz offset in offline decode, retaining auto-tune if omitted.
+sed 's/const double off = tuning(T, x, threads); off != 0/const double correction = off ? off : tuning(T, x, threads); correction != 0/; /const double correction =/s/-off \/ 1e3/-correction \/ 1e3/; /const double correction =/s/x.size(), off/x.size(), correction/' native/offline.cpp > native/host.cpp
+c++ -std=c++20 -O3 -ffast-math -I"$K/src" native/host.cpp -o native/kooka-core -lpthread
+# Build only the streaming receiver, without the radio and menu services.
+sed -n '1,11p;13p;21,22p;24p;27,184p' "$K/src/live.h" |
+ sed 's/ | MAP_POPULATE//g; /pthread_setname_np/d; /#ifndef _WIN32/d; /Ring() {/c\
+  Ring() { const size_t B = SIZE / 2 * 3; FILE *tmp = tmpfile(); if (!tmp) throw std::runtime_error("ring"); int fd = dup(fileno(tmp)); fclose(tmp); if (fd < 0 || ftruncate(fd, B + 4096)) throw std::runtime_error("ring size");
+' > native/receiver.inc
+c++ -std=c++20 -O3 -ffast-math -I"$K/src" native/stream.cpp -o native/avatar-rx -lpthread

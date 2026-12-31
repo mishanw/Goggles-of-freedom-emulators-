@@ -5,6 +5,7 @@ Sources (settings.txt, or typed in the black window after the word live):
   screen          the whole main screen
   camera NAME     a capture device by its name; needs ffmpeg
   file PATH       a video, over and over; needs ffmpeg
+  receiver PORT   local MPEG-TS video from a real receiver (UDP, default 5600)
   signal          the raw analog signal, decoded by the goggles' own Analog mod instead of the PC, in slow motion (livesignal.py)
 Only reads: nothing is transmitted, and nothing leaves this computer. SPDX: MIT"""
 import base64, ctypes, json, os, re, shutil, socket, struct, subprocess, sys, threading, time, urllib.request
@@ -164,10 +165,15 @@ def x11(live, name):
     video(live, a, f'Live from this computer: {name or "the screen"}')
 
 # ---- everything ffmpeg can open ----
-def video(live, args, what, feed=None):
+def video(live, args, what, feed=None, fast=False):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
     if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'sudo apt install ffmpeg'))
-    W, H = 1280, 720; f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2' + ('' if feed else ',fps=30')
+    W, H = (960, 540) if fast else (1280, 720)
+    f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2'
+    if fast:
+        f = 'fps=30,' + f
+    elif not feed:
+        f += ',fps=30'
     p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
     if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
@@ -195,11 +201,32 @@ def file(live, path):
     path = path.strip('"')
     if not os.path.isfile(path): raise Trouble(f'There is no file {path}')
     video(live, ['-re', '-stream_loop', '-1', '-i', path], 'A video file, not live: ' + os.path.basename(path)[:80])
+def receiver(live, rest):
+    port = rest or '5600'
+    if not re.fullmatch('[0-9]{1,5}', port) or not 1024 <= int(port) <= 65535:
+        raise Trouble('Use live receiver PORT with a UDP port from 1024 to 65535.')
+    url = f'udp://127.0.0.1:{int(port)}?localaddr=127.0.0.1&fifo_size=4096&overrun_nonfatal=1&timeout=5000000'
+    video(live, ['-protocol_whitelist', 'udp', '-f', 'mpegts', '-probesize', '262144',
+                 '-analyzeduration', '200000', '-i', url], f'Receiver on local UDP {port}', fast=True)
+
 def signal(live, rest):
     import livesignal; livesignal.run(live, rest)
-def digital(name): return lambda live, rest: getattr(__import__('livedigital'), name)(live, rest)
+def iq(live, rest):
+    import hostdecode
+    hostdecode.stream(live, rest)
 
-SOURCES = {'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}}
+def digital(name):
+    def play(live, rest):
+        import livedigital
+        if name in ('avatar', 'ascent'):
+            import hostdecode
+            tool = 'kooka-core' if name == 'avatar' else 'ascent-rx'
+            if (hostdecode.BIN / tool).is_file():
+                return hostdecode.replay(live, name, rest)
+        return getattr(livedigital, name)(live, rest)
+    return play
+
+SOURCES = {'iq': iq, 'receiver': receiver, 'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent', 'openipc', 'radio')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -273,7 +300,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq avatar|ascent PORT, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         def run():

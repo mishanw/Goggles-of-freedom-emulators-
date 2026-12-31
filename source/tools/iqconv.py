@@ -12,7 +12,7 @@ def meta(p):
     j = json.load(open(p[:-5] + '.json')); return j['sample_rate'], j.get('centre_hz', 0), j.get('shift_hz', 0)
 def blocks(p, n, limit=None):
     a = np.memmap(p, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); m = len(a) if limit is None else min(len(a), int(limit))
-    for i in range(0, m, n): yield i, a[i:min(i + n, m)].astype(np.float32) @ np.array([1, 1j], np.complex64)
+    for i in range(0, m, n): yield i, a[i:min(i + n, m)].astype(np.float32).view(np.complex64).reshape(-1)
 def analog(src, out, seconds=None):
     fs, centre, shift = meta(src); up, down = {40e6: (48, 125), 20e6: (96, 125), 10e6: (192, 125)}[fs]
     # overlapping blocks: transform, keep the channel with soft edges, transform back at 15.36 MS/s
@@ -22,10 +22,12 @@ def analog(src, out, seconds=None):
     a = np.memmap(src, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); a = a[:int(seconds * fs)] if seconds else a
     with open(out, 'wb') as fp:
         for i in range(0, len(a) - B, hop):
-            x = a[max(0, i - O):i + B - O].astype(np.float32) @ np.array([1, 1j], np.complex64)
+            x = a[max(0, i - O):i + B - O].astype(np.float32).view(np.complex64).reshape(-1)
             m = x.mean(); dc = m if dc is None else dc * .9 + m * .1; x = x - dc              # the adapter's own offset, before the shift
-            pk = int(min(32767, np.abs(x[::16]).max() / 16)); n = np.arange(max(0, i - O), i + B - O)
-            x = x * np.exp(-2j * np.pi * np.mod(shift / fs * n, 1)).astype(np.complex64)
+            pk = int(min(32767, np.abs(x[::16]).max() / 16))
+            if shift:
+                n = np.arange(max(0, i - O), i + B - O)
+                x = x * np.exp(-2j * np.pi * np.mod(shift / fs * n, 1)).astype(np.complex64)
             if len(x) < B: x = np.concatenate([np.zeros(B - len(x), np.complex64), x])
             X = np.fft.fft(x) * g; Y = np.zeros(M, np.complex64); Y[idx] = X[idx]; y = np.fft.ifft(Y)[up * 128:-up * 128]
             p = np.concatenate([left, (np.rint(np.angle(y) * 128 / np.pi).astype(np.int64) & 255).astype(np.uint8)])
@@ -37,8 +39,10 @@ def resample(src, fout, place, seconds=None):
     import math; fs, _, shift = meta(src); g_ = math.gcd(int(fs), int(fout)); up, down = int(fout) // g_, int(fs) // g_; k = max(1, 200000 // down); O = down * max(1, k // 16); B = down * k; M = up * k; hop = B - 2 * O; f = np.fft.fftfreq(B, 1 / fs)
     half = min(fout, fs) / 2; g = np.clip((half - np.abs(f)) / (.04 * half), 0, 1).astype(np.float32); m2 = min(M, B) // 2; idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; a = np.memmap(src, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); a = a[:int(seconds * fs)] if seconds else a; cut = O // down * up
     for i in range(0, len(a) - hop, hop):
-        n = np.arange(i - O, i - O + B); x = np.zeros(B, np.complex64); lo, hi = max(0, i - O), min(len(a), i - O + B); x[lo - i + O:hi - i + O] = a[lo:hi].astype(np.float32) @ np.array([1, 1j], np.complex64)
-        X = np.fft.fft(x * np.exp(2j * np.pi * np.mod((place - shift) / fs * n, 1))) * g; Y = np.zeros(M, np.complex128); Y[idx] = X[idx]; yield np.fft.ifft(Y)[cut:M - cut] * (M / B)
+        n = np.arange(i - O, i - O + B); x = np.zeros(B, np.complex64); lo, hi = max(0, i - O), min(len(a), i - O + B); x[lo - i + O:hi - i + O] = a[lo:hi].astype(np.float32).view(np.complex64).reshape(-1)
+        if place != shift:
+            x = x * np.exp(2j * np.pi * np.mod((place - shift) / fs * n, 1))
+        X = np.fft.fft(x) * g; Y = np.zeros(M, np.complex128); Y[idx] = X[idx]; yield np.fft.ifft(Y)[cut:M - cut] * (M / B)
 def pieces(it, n):
     left = np.empty(0, np.complex128)
     for y in it:

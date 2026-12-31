@@ -40,6 +40,21 @@ For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install 
 
 Open a mod's menu entry as a tap would (inside): `echo analog.0 > /data/tinkerglass/run/menu/.l; mv /data/tinkerglass/run/menu/.l /data/tinkerglass/run/menu/launch-test-1-1`
 
+## Real receiver video on Goggles 2 and 3
+
+Run this source version with FFmpeg on PATH. In the emulator console type
+`live receiver 5600`. Have your receiver software on the same computer send
+MPEG-TS video to `udp://127.0.0.1:5600`. Use `live off` to stop.
+The default port is 5600. Raw RTP, IQ and bare H.264 packets need conversion first.
+For a local test run `python3 -I tests/receiver.py` from source.
+
+Tune and decode RF on the receiver side. G2 uses Pigeon and G3 uses Sparrow2.
+Both guests already run g3live, so this path bypasses simulated USB and sends
+only pictures through the live disk. It cannot bind, control the tuner, or
+receive DJI O3/O4 directly. The 960×540 feed at 30 fps scales to the full
+display with 44% fewer RGB bytes per frame than the 720p file input.
+Use for bench viewing only. Latency and stale frames make this unsuitable for piloting.
+
 ## Live video
 
 The emulator can show a live picture that this computer already has, where DJI's own live picture would be.
@@ -139,3 +154,5 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 - Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.
+
+See [continuous IQ and native Avatar and Ascent replay](native/README.md) for G2/G3 host builds and benchmarks.
