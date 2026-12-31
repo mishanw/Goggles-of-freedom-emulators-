@@ -12,7 +12,7 @@ time.sleep(3); e.shot(f'{pics}/menu.png'); e.key('RIGHT'); time.sleep(1); e.shot
 e.key('BACK', 'DOWN', 'DOWN', 'DOWN', 'RIGHT', 'DOWN', 'DOWN', 'DOWN', 'DOWN', 'OK'); time.sleep(1.5); e.shot(f'{pics}/about.png')
 e.key('BACK', 'BACK', 'BACK'); time.sleep(1); e.shot(f'{pics}/home.png'); a = digest(f'{pics}/home.png'); e.key('DOWN'); time.sleep(1); e.shot(f'{pics}/shortcuts.png'); e.key('BACK'); time.sleep(.5); e.key('OK'); time.sleep(1); e.shot(f'{pics}/ok-opens-menu.png')
 check('home, shortcuts and menu look different', len({digest(f'{pics}/{n}.png') for n in ('home', 'shortcuts', 'ok-opens-menu')}) == 3)
-q('for i in 0 3; do timeout 8 cat /dev/input/event$i > /tmp/ev$i & done'); time.sleep(1); e.key('UP', 'DOWN', 'LEFT', 'RIGHT', 'OK', 'BACK'); time.sleep(8)
+q('for i in 0 3; do timeout 14 cat /dev/input/event$i > /tmp/ev$i & done'); e.wait('[ $(ls -l /proc/[0-9]*/fd 2>/dev/null | grep -c "/tmp/ev[03]") -ge 2 ]', 8, .2); time.sleep(.5); e.key('UP', 'DOWN', 'LEFT', 'RIGHT', 'OK', 'BACK'); time.sleep(12)
 def codes(i): b = bytes.fromhex(''.join(q(f'od -An -v -tx1 /tmp/ev{i}').split())); return [c for t, c, v in (struct.unpack_from('<HHi', b, n + 16) for n in range(0, len(b) - 23, 24)) if t == 1 and v == 1]
 check('codes of the 5D button and BACK', codes(3) == [108, 103, 106, 105] and codes(0) == [28, 158], codes(3), codes(0))
 check('radio on USB (2ca3:5002)', e.wait('grep -l 5002 /sys/bus/usb/devices/*/idProduct', 60), q('radio')[:300].replace('\n', ' | '))
