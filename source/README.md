@@ -156,3 +156,5 @@ A mod can be installed, updated, removed, restarted, opened and closed, and its 
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.
 
 See [continuous IQ and native Avatar and Ascent replay](native/README.md) for G2/G3 host builds and benchmarks.
+
+See [native HDZero and analog IQ](native/CS16.md) for the host decoder, sample sender and latency results.

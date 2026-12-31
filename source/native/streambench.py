@@ -12,7 +12,7 @@ def digest(data):
     return hashlib.blake2s(data[::97], digest_size=12).digest()
 
 
-def reader(port, frames, done):
+def reader(port, frames, done, fingerprint=digest):
     with socket.create_connection(('127.0.0.1', port), timeout=5) as s, s.makefile('rb') as f:
         assert f.read(18).startswith(b'NBDMAGIC')
         s.sendall(struct.pack('>I8sII', 3, b'IHAVEOPT', 7, 6) + bytes(6))
@@ -26,9 +26,9 @@ def reader(port, frames, done):
         while not done.is_set():
             header = struct.unpack_from('<8I', read(0, 4096))
             if header[1] == 1:
-                assert header[6] == size
-                data = read(1 << 20, size)
-                frames.append((clock(), digest(data)))
+                assert header[6] == header[2]*header[3]*3 <= 1920*1080*3
+                data = read(1 << 20, header[6])
+                frames.append((clock(), fingerprint(data)))
 
 
 def bench(kind, repeats, short=False):
@@ -103,9 +103,10 @@ def bench(kind, repeats, short=False):
     assert len(delays) >= (repeats-1)*.9 and all(i>=0 for t,i in ids)
 
 
-if len(sys.argv) > 1 and int(sys.argv[1]) < 4:
-    raise SystemExit("At least four repeats required")
-for kind in h.FORMATS:
-    bench(kind,int(sys.argv[1]) if len(sys.argv)>1 else 20)
-if "--short-preamble" in sys.argv:
-    bench("ascent", int(sys.argv[1]), True)
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and int(sys.argv[1]) < 4:
+        raise SystemExit("At least four repeats required")
+    for kind in h.FORMATS:
+        bench(kind,int(sys.argv[1]) if len(sys.argv)>1 else 20)
+    if "--short-preamble" in sys.argv:
+        bench("ascent", int(sys.argv[1]), True)

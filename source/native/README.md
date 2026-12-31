@@ -121,3 +121,5 @@ containing video-bearing IQ (slot 34) the median was 21.7 ms. The optional
 two-burst variant reaches that slot at 12 ms, with 21.0 ms median thereafter.
 The variant changes only the synthetic sender and does not imply a speedup
 on an external transmitter. No startup or physical display guarantee is implied.
+
+For HDZero and analog, see [native CS16 streaming](CS16.md).

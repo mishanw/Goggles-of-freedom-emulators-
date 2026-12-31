@@ -300,7 +300,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq avatar|ascent PORT, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, openipc, radio FILE, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         def run():

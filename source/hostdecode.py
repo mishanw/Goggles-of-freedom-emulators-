@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import shutil
+import struct
 import tempfile
 import time
 
@@ -73,22 +74,57 @@ def replay(live, kind, rest):
         display.video(live, ['-re', '-stream_loop', '-1', '-i', str(clip)], kind + ' host replay')
 
 
+RAW = ('hdzero', 'hdzero-narrow', 'analog')
+DROID = BIN / 'droid-build'
+
+
+def rgb_frames(pipe):
+    while header := pipe.read(8):
+        if len(header) != 8:
+            raise ValueError('Incomplete RGB header')
+        w, h = struct.unpack('<II', header)
+        if not (2 <= w <= 1920 and 2 <= h <= 1080):
+            raise ValueError('Invalid RGB dimensions')
+        data = pipe.read(w * h * 3)
+        if len(data) != w * h * 3:
+            raise ValueError('Incomplete RGB frame')
+        yield w, h, data
+
+
+def direct(live, rx, kind):
+    live.child = rx
+    try:
+        live.check()
+        for w, h, data in rgb_frames(rx.stdout):
+            live.check()
+            # Analog and narrowband video are 4:3. Wide HDZero carries
+            # anamorphic camera video in a 960x720 sample grid.
+            live.show(w, h, data, (1920 if kind == 'hdzero' else 1440, 1080))
+        live.check()
+        if rx.wait():
+            raise RuntimeError(f'{kind} decoder exited with status {rx.returncode}')
+    finally:
+        live.child = None
+
+
 def stream(live, rest):
     """One paced TCP sender at a time. Kernel pipes propagate backpressure."""
     import live as display
     import socket
     parts = rest.split()
-    if (len(parts) != 2 or parts[0] not in FORMATS or not parts[1].isascii()
+    if (len(parts) != 2 or parts[0] not in (*FORMATS, *RAW) or not parts[1].isascii()
             or not parts[1].isdigit() or len(parts[1]) > 5 or not 1024 <= int(parts[1]) <= 65535):
-        raise display.Trouble('Use live iq avatar PORT or live iq ascent PORT (1024-65535)')
+        raise display.Trouble('Use live iq MODE PORT (avatar, ascent, hdzero, hdzero-narrow, analog, ports 1024-65535)')
     kind, port = parts
-    args = [BIN / (kind + '-rx')]
+    args = [DROID / 'iq-rx', kind] if kind in RAW else [BIN / (kind + '-rx')]
     if kind == 'ascent':
         args.extend(['-', '-'])
     if not args[0].is_file():
         raise display.Trouble('Build the native receiver first. See native/README.md')
     ff = shutil.which('ffmpeg') or ROOT / 'ffmpeg.exe'
-    if (BIN / 'picture').is_file():
+    if kind in RAW:
+        picture = None
+    elif (BIN / 'picture').is_file():
         args.append('--framed')
         picture = [BIN / 'picture']
     else:
@@ -115,19 +151,22 @@ def stream(live, rest):
                 live.text(kind + ' continuous host IQ')
                 with subprocess.Popen(args, stdin=conn, stdout=subprocess.PIPE) as rx:
                     try:
-                        with subprocess.Popen(picture, stdin=rx.stdout, stdout=subprocess.PIPE) as video:
-                            rx.stdout.close()
-                            live.child = video
-                            try:
-                                while True:
-                                    live.check()
-                                    frame = video.stdout.read(960 * 540 * 3)
-                                    if len(frame) != 960 * 540 * 3:
-                                        break
-                                    live.show(960, 540, frame, (1920, 1080))
-                            finally:
-                                video.kill()
-                                live.child = None
+                        if picture is None:
+                            direct(live, rx, kind)
+                        else:
+                            with subprocess.Popen(picture, stdin=rx.stdout, stdout=subprocess.PIPE) as video:
+                                rx.stdout.close()
+                                live.child = video
+                                try:
+                                    while True:
+                                        live.check()
+                                        frame = video.stdout.read(960 * 540 * 3)
+                                        if len(frame) != 960 * 540 * 3:
+                                            break
+                                        live.show(960, 540, frame, (1920, 1080))
+                                finally:
+                                    video.kill()
+                                    live.child = None
                     finally:
                         rx.kill()
             live.check()

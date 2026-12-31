@@ -14,6 +14,7 @@ case "$M" in
     g2|g3)
         mkdir -p "$L/native"
         cp native/README.md native/avatar.sh native/build.sh native/picture.sh native/stream.cpp native/picture.c native/bench.py native/streambench.py "$L/native/"
+        cp native/CS16.md native/CMakeLists.txt native/iq.cpp native/iqbench.py native/send_iq.py "$L/native/"
         cp tests/direct_picture.py tests/native_replay.py tests/receiver.py "$L/tests/"
         ;;
 esac
