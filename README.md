@@ -1,6 +1,6 @@
 # Goggles of Freedom: emulators and tools
 
-**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2 and N3, and now also [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
+**Emulators:** a pretend pair of goggles on your computer: DJI Goggles 3, Goggles 2, N3 and now [FPV Goggles V2](#fpv-goggles-v2-new), and [HDZero and Ascent goggles](#hdzero-and-ascent-goggles-new). Try a mod in it before it goes on real goggles: install it, start it, pull the battery, see what happens.
 
 **Tools:** [Black Hole Tools](Black%20Hole%20Tools/) and the [Goggles Input Analyzer](Goggles%20Input%20Analyzer/) for recordings, logs and antennas, [further down](#tools).
 
@@ -17,8 +17,9 @@ The newest version for each pair of DJI goggles, each in its own folder:
 | [Goggles 3](Goggles%203/) | [Windows](Goggles%203/Goggles%203%20Emulator%20-%20Windows%20-%20Update%206.zip) | [Linux](Goggles%203/Goggles%203%20Emulator%20-%20Linux%20-%20Update%206.zip) | Update 6, Avatar video from the mod's own menu, live video, HDZero and Ascent signals | [readme](source/README.md) |
 | [Goggles 2](Goggles%202/) | [Windows](Goggles%202/Goggles%202%20Emulator%20-%20Windows%20-%20Update%204.zip) | [Linux](Goggles%202/Goggles%202%20Emulator%20-%20Linux%20-%20Update%204.zip) | Update 4 | [readme](source/g2/README.md) |
 | [Goggles N3](Goggles%20N3/) | [Windows](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Windows%20-%20Update%203.zip) | [Linux](Goggles%20N3/Goggles%20N3%20Emulator%20-%20Linux%20-%20Update%203.zip) | Update 3, live video | [readme](source/n3/README.md) |
+| [FPV Goggles V2](FPV%20Goggles%20V2/) (new) | [Windows](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Windows%20-%20Update%201.zip) | [Linux](FPV%20Goggles%20V2/FPV%20Goggles%20V2%20Emulator%20-%20Linux%20-%20Update%201.zip) | Update 1, pretend radio, runs Tinker V2 | [readme](source/v2/README.md) |
 
-On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
+On the page that opens, press the download button. Unpack the zip, then start `START.bat` on Windows or `sh start.sh` on Linux. The first start downloads about 530 MB (FPV Goggles V2: 350 MB) from Google and Ubuntu, on Windows also QEMU and Python. Put mods' zips into the folder `mods`.
 
 ### Avatar video from the mod's own menu (new, Goggles 3)
 
@@ -32,6 +33,19 @@ Open [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv) from the goggl
 - PC Display and other mods can now show H.265 video too, through the pretend video chip.
 
 **Other people's projects**, with links and credit: [RELATED.md](RELATED.md). Lots of people are at it.
+
+### FPV Goggles V2 (new)
+
+The older DJI goggles for Air Unit, Vista and FPV Drone, with WTFOS's mod loader inside. The first mod in them is [Tinker V2](https://github.com/neonlightzz/tinkerv2) by NeonLightzz: analog video with the goggles' own radio, no extra hardware.
+
+![Tinker V2 in the FPV Goggles V2 emulator, with our test picture](source/v2/emulator-overview.png)
+
+- Tinker V2's zip runs unchanged: installer, menu entry, channel scan, colour picture on PAL and NTSC. Two pretend transmitters send a test picture. Get the zip from its page, it is not in here.
+- Leaving, a crash, a hang and a pulled battery were tried: the goggles' menu came back each time.
+- **Not tested on a real Windows PC yet**, and never compared with real goggles.
+- **Tinker V2's kernel module is replaced by ours**, because it fits only DJI's kernel. A fault in it would not show here.
+- **Slow motion:** about 5 times slower than real.
+- [What is real in it and what is not](source/v2/README.md)
 
 ### HDZero and Ascent goggles (new)
 

@@ -1,6 +1,6 @@
 """Makes the emulator's disks, with nothing but Python. Used by START.bat on Windows; works on Linux too (setup.sh does the same with Linux's tools). SPDX: MIT
 disks.pack holds our own part of the disks. What belongs to others is downloaded from its makers, checked, and put into the places that parts.json names:
-  from Google: 12 files of the Android 9 arm64 system image (terms: https://developer.android.com/studio/terms)     from Ubuntu: the arm64 kernel and 4 of its modules (GPL-2.0)"""
+  from Google: some files of an Android system image, 9 for arm64 or, for the FPV Goggles V2, 6 for 32-bit ARM (terms: https://developer.android.com/studio/terms)     from Ubuntu: the arm64 kernel and 4 of its modules (GPL-2.0)"""
 import gzip, hashlib, json, lzma, os, shutil, struct, sys, urllib.request, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); DL = os.path.join(HERE, 'downloads'); D = os.path.join(HERE, 'disks')
 def sha(p):
@@ -28,7 +28,7 @@ def main():
     P = json.load(open(os.path.join(HERE, 'parts.json'))); ready = os.path.join(D, 'ready')
     if os.path.exists(ready) and open(ready).read() == P['id']: return
     if shutil.disk_usage(HERE).free < 4 << 30: sys.exit('This drive needs 4 GB of free space.')
-    os.makedirs(DL, exist_ok=True); os.makedirs(D, exist_ok=True); [print('First start: about 530 MB to download, once.')] if not all(os.path.exists(os.path.join(DL, v['name'])) for v in P['downloads'].values()) else print('New version: making the disks again.'); got = {k: get(v['name'], v['sha256'], v['urls']) for k, v in P['downloads'].items()}
+    mb = 350 if 'armeabi' in P['downloads']['android']['name'] else 530; os.makedirs(DL, exist_ok=True); os.makedirs(D, exist_ok=True); [print(f'First start: about {mb} MB to download, once.')] if not all(os.path.exists(os.path.join(DL, v['name'])) for v in P['downloads'].values()) else print('New version: making the disks again.'); got = {k: get(v['name'], v['sha256'], v['urls']) for k, v in P['downloads'].items()}
     print('Making the disks'); raw = lzma.open(os.path.join(HERE, 'disks.pack')); files = {}
     for name, size, blocks in P['disks']:
         f = files[name] = open(os.path.join(D, name + '.img'), 'w+b'); f.truncate(size)

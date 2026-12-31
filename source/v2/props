@@ -1,0 +1,11 @@
+ro.property_service.version=2
+ro.build.version.sdk=23
+ro.build.version.release=6.0.1
+ro.product.cpu.abi=armeabi-v7a
+ro.product.device=pigeon_wm170_gls
+ro.product.name=pigeon_wm170_gls
+ro.build.display.id=emulator-01.00.0607
+ro.serialno=EMULATOR-V2
+dji.glasses_wm150_service=1
+dji.glasses_service=0
+sys.boot_completed=1

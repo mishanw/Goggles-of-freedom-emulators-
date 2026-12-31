@@ -1,0 +1,20 @@
+service g3panel /system/bin/g3panel
+service g3shell /system/bin/g3shell
+service g3adbd /system/bin/g3adbd adb
+    oneshot
+service g3files /system/bin/g3adbd files
+    oneshot
+service v2radio /system/bin/v2radio
+service dinit /opt/sbin/dinit -u -d /opt/etc/dinit.d -q -l /blackbox/dinit.log -p /data/.dinitctl
+service dji_gls_wm150 /system/bin/dji_gls_wm150 -g -f
+service dji_glasses /system/bin/dji_glasses -g -f
+    disabled
+service fan_control /system/bin/fan_control
+on property:dji.glasses_wm150_service=0
+    stop dji_gls_wm150
+on property:dji.glasses_wm150_service=1
+    start dji_gls_wm150
+on property:dji.glasses_service=0
+    stop dji_glasses
+on property:dji.glasses_service=1
+    start dji_glasses

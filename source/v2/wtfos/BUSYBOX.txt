@@ -1,0 +1,2 @@
+opt/bin/busybox.real is BusyBox 1.36.1 (GPL-2.0), unchanged from Ubuntu 24.04's package busybox-static 1:1.36.1-6ubuntu3 for armhf.
+Its complete source: https://launchpad.net/ubuntu/+source/busybox/1:1.36.1-6ubuntu3

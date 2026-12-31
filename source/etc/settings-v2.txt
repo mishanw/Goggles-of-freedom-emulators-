@@ -1,0 +1,14 @@
+# yes: time in the goggles runs slowly, so that the video program keeps up. Analog video needs this.
+# no: everything reacts faster. Good for trying menus and installing, but there is no steady picture.
+slow = yes
+
+# yes: the adb program of this computer can reach the pretend goggles, and nothing outside this computer can
+adb = no
+
+# The three below are for people who make mods: does the mod refuse goggles it was not made for?
+#   mode:      diy = Air Unit and Vista;  fpv = the mode for the DJI FPV Drone
+#   radio:     original = radio firmware of 01.00.0607;  1.07 = the one of V01.07.0000;  other = an unknown one
+#   firmware:  original = 01.00.0607;  other = goggles firmware that a mod does not know
+mode = diy
+radio = original
+firmware = original

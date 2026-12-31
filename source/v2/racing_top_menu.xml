@@ -1,0 +1,17 @@
+<mmsdialog>
+    <childwindow name="racing_top_menu_win">
+            <!-- The emulator's own menu file, in the form that WTFOS's menu code expects. The comment with "Exit" is where it puts the mods' entries. -->
+            <menu name="racing_top_menu">
+                <menuitem widget.icon.image.name="" widget.icon.selimage.name="" widget.title.text="Channel" widget.menubutton.data="Pilot Freq Sel" />
+                <menuitem widget.icon.image.name="" widget.icon.selimage.name="" widget.title.text="Broadcast" widget.menubutton.data="Audient Freq Sel" />
+                <menuitem widget.icon.image.name="" widget.icon.selimage.name="" widget.title.text="Album" widget.menubutton.data="local_media" />
+                <menuitem widget.icon.image.name="" widget.icon.selimage.name="" widget.title.text="Settings" widget.menubutton.data="Settings" />
+	    	<!--
+                <menuitem
+                    widget.title.text="Exit"
+                    widget.menubutton.data = "Exit"
+                    />
+		-->
+            </menu>
+    </childwindow>
+</mmsdialog>

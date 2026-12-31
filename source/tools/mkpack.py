@@ -9,10 +9,11 @@ def extents(path, img):
     return size, out
 def sha(b): return hashlib.sha256(b).hexdigest()
 setup = open('setup.sh').read(); V = re.search(r'\bV=(\S+);', setup)[1]; N = f'generic_{V}.166_arm64.deb'; U = ['https://ports.ubuntu.com/ubuntu-ports/pool/main/l/linux/', 'http://snapshot.ubuntu.com/ubuntu/20261229T000000Z/pool/main/l/linux/']
-sums = dict(re.findall(r'get \$(\w) (\w{64})', setup)); A = 'arm64-v8a-28_r02.zip'; I = f'linux-image-unsigned-{V}-{N}'; M = f'linux-modules-{V}-{N}'
-P = {'downloads': {'android': dict(name=A, sha256=sums['A'], member='arm64-v8a/system.img', urls=['https://dl.google.com/android/repository/sys-img/android/' + A]),
+V2 = open('MODEL').read().strip() == 'v2'; AT = 0 if V2 else 1 << 20      # where the file system starts in Google's image
+sums = dict(re.findall(r'get \$(\w) (\w{64})', open('v2/setup.sh').read() if V2 else setup)); A = 'armeabi-v7a-23_r06.zip' if V2 else 'arm64-v8a-28_r02.zip'; ABI = 'armeabi-v7a' if V2 else 'arm64-v8a'; I = f'linux-image-unsigned-{V}-{N}'; M = f'linux-modules-{V}-{N}'
+P = {'downloads': {'android': dict(name=A, sha256=sums['A'], member=ABI + '/system.img', urls=['https://dl.google.com/android/repository/sys-img/android/' + A]),
                    'kernel': dict(name=I, sha256=sums['I'], urls=[u + I for u in U]), 'modules': dict(name=M, sha256=sums['M'], urls=[u + M for u in U])}, 'parts': [], 'disks': []}
-img = 'disks/system.img'; sysb = bytearray(open(img, 'rb').read()); G = 'tmp/arm64-v8a/system.img'; g = open(G, 'rb'); deb = open('downloads/' + M, 'rb').read()
+img = 'disks/system.img'; sysb = bytearray(open(img, 'rb').read()); G = f'tmp/{ABI}/system.img'; g = open(G, 'rb'); deb = open('downloads/' + M, 'rb').read()
 def part(name, src, where):
     """where(file offset, length) -> offset in the source, or None for a hole there"""
     size, ex = extents(name, img); pieces, check, at = [], [], 0; whole = b''
@@ -27,14 +28,16 @@ def part(name, src, where):
         sysb[db * B:db * B + n] = bytes(n)
     assert len(whole) == size, name; P['parts'].append({'name': name, 'from': src, 'pieces': pieces, 'check': check, 'sha256': sha(whole)})
 own = {os.path.basename(f) for f in os.listdir('bin')} | {'runcon'}
-for d in ('bin', 'lib64'):
+# FPV Goggles V2: exactly the files that v2/setup.sh takes out of Google's image
+from_google = set(re.search(r'for f in (bin/linker .*?); do', open('v2/setup.sh').read())[1].split()) if V2 else None
+for d in ('bin', 'lib', 'usr/share/zoneinfo') if V2 else ('bin', 'lib64'):
     for f in sorted(os.listdir(f'tmp/root/system/{d}')):
         p = f'tmp/root/system/{d}/{f}'
-        if os.path.islink(p) or f in own: continue
-        _, ex = extents(f'/system/{d}/{f}', G + '?offset=1048576')
+        if os.path.islink(p) or (f'{d}/{f}' not in from_google if V2 else f in own): continue
+        _, ex = extents(('' if V2 else '/system') + f'/{d}/{f}', G + (f'?offset={AT}' if AT else ''))
         def where(o, n, ex=ex):
             for a, b, c in ex:
-                if a <= o // B < a + c: return (1 << 20) + (b + o // B - a) * B
+                if a <= o // B < a + c: return AT + (b + o // B - a) * B
         part(f'/system/{d}/{f}', 'android', where)
 for f in sorted(os.listdir('tmp/root/system/lib/modules')):
     if f.endswith('.zst'): b = open(f'tmp/root/system/lib/modules/{f}', 'rb').read(); s = deb.index(b); assert deb.count(b) == 1; part(f'/system/lib/modules/{f}', 'modules', lambda o, n, s=s: s + o)

@@ -15,8 +15,10 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#ifndef W                                                  /* FPV Goggles V2: built with 1440 x 810 */
 #define W 1920
 #define H 1080
+#endif
 static uint32_t out[W * H], was[W * H]; static uint8_t chg[H + 1];
 static inline int cl(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec / 1e9; }
@@ -47,12 +49,12 @@ static void live_row(live_t *L, const plane_t *g, const uint8_t *px, int h, int 
 
 /* ---- the strip with the buttons: laid out for 320 x 720, drawn k times as large ---- */
 enum { B_UP, B_RIGHT, B_DOWN, B_LEFT, B_OK, B_BACK, B_POWER, B_N };
-static const struct { int dev, code, from; } B[B_N] = { { BT_STICK, 108, KEY_UP }, { BT_STICK, 105, KEY_RIGHT }, { BT_STICK, 103, KEY_DOWN }, { BT_STICK, 106, KEY_LEFT }, { BT_KEYS, 28, KEY_ENTER }, { BT_KEYS, 158, KEY_ESC }, { -1, 0, 0 } };
+static struct { int dev, code, from; } B[B_N] = { { BT_STICK, 108, KEY_UP }, { BT_STICK, 105, KEY_RIGHT }, { BT_STICK, 103, KEY_DOWN }, { BT_STICK, 106, KEY_LEFT }, { BT_KEYS, 28, KEY_ENTER }, { BT_KEYS, 158, KEY_ESC }, { -1, 0, 0 } };
 #define CX 160
 #define CY 168
 #define BR 112
 #define OR 44
-static cv_t strip; static int down[B_N], mouse = -1, g2, fx0 = -1, fy0; static double held;      /* g2: Goggles 2, a touchpad in place of the button; fx0, fy0: the finger on it */
+static cv_t strip; static int down[B_N], mouse = -1, v2, g2, fx0 = -1, fy0; static double held;      /* g2: Goggles 2, a touchpad in place of the button; fx0, fy0: the finger on it */
 #define PX0 40
 #define PY0 48
 #define PS 240                                             /* the touchpad: 240 x 240 */
@@ -73,7 +75,7 @@ static void strip_draw(void) {
         if (fx0 >= 0) g_disc(c, (float)fx0 * k, (float)fy0 * k, 13 * k, 0xffffcc00u); else if (down[B_OK]) g_disc(c, CX * k, CY * k, 13 * k, 0xffffcc00u); else { g_mid(c, f, N(CX), N(CY) - f->h, "drag: swipe", 0xffb4bcc3u); g_mid(c, f, N(CX), N(CY), "click: tap, OK", 0xffb4bcc3u); }
         goto rest;
     }
-    g_mid(c, f, N(CX), N(16), is_n3() ? "5D button" : "Multifunction button", 0xffffffffu);
+    g_mid(c, f, N(CX), N(16), is_n3() ? "5D button" : v2 ? "Joystick" : "Multifunction button", 0xffffffffu);
     g_disc(c, CX * k, CY * k, (BR + 4) * k, 0xff0c0d0fu); g_disc(c, CX * k, CY * k, BR * k, 0xff3b4046u);
     for (int j = N(CY - BR); j < N(CY + BR); j++) for (int i = N(CX - BR); i < N(CX + BR); i++) { float x = (float)i / k, y = (float)j / k, a = x - CX, b = y - CY; if (a * a + b * b > (BR - 1) * (BR - 1)) continue; int h = hit(x, y); if (h >= 0 && h < 4 && down[h]) c->p[j * c->w + i] = 0xffb08c00u; else if (fabsf(fabsf(a) - fabsf(b)) < 1.4f) c->p[j * c->w + i] = 0xff24272bu; }
     static const int dx[] = { 0, 1, 0, -1 }, dy[] = { -1, 0, 1, 0 }; for (int i = 0; i < 4; i++) g_arrow(c, (float)(CX + 78 * dx[i]) * k, (float)(CY + 78 * dy[i]) * k, 14 * k, i, 0xffffffffu);
@@ -83,7 +85,9 @@ rest:
     static const char *const L3[][2] = { { "Keys", "" }, { "Arrow keys", "up, down, left, right" }, { "Enter", "OK" }, { "Esc", "BACK" }, { "Ctrl+Alt+G", "free the mouse" }, { "", "" },
         { "On the home screen", "" }, { "OK or right", "menu" }, { "Up", "camera settings" }, { "Down", "shortcuts" }, { "Left", "Tinkerglass" }, { "", "" }, { "Mouse", "" }, { "Click", "buttons and menu" }, { "Power", "hold 2 s: off" } }, *const L2[][2] = { { "Keys", "" }, { "Arrow keys", "swipe" }, { "Enter", "tap = OK" }, { "Esc", "BACK" }, { "Ctrl+Alt+G", "free the mouse" }, { "", "" },
         { "On the home screen", "" }, { "Right", "menu" }, { "Up", "camera settings" }, { "Down", "shortcuts" }, { "BACK", "Tinkerglass" }, { "", "" }, { "Mouse", "" }, { "Right-click", "two-finger tap" }, { "Power", "hold 2 s: off" } };
-    const char *const (*L)[2] = g2 ? L2 : L3; _Static_assert(sizeof L2 == sizeof L3, "as many lines");
+    static const char *const LV[][2] = { { "Keys", "" }, { "Arrow keys", "up, down, left, right" }, { "Enter", "OK" }, { "Esc", "BACK" }, { "Ctrl+Alt+G", "free the mouse" }, { "", "" },
+        { "On the home screen", "" }, { "OK or right", "menu" }, { "", "" }, { "In Analog FPV", "" }, { "Up, down", "channel" }, { "Left, right", "band" }, { "BACK twice", "leave" }, { "", "" }, { "Power", "hold 2 s: off" } };
+    const char *const (*L)[2] = g2 ? L2 : v2 ? LV : L3; _Static_assert(sizeof L2 == sizeof L3 && sizeof LV == sizeof L3, "as many lines");
     int y = 366; for (size_t i = 0; i < sizeof L3 / sizeof L3[0]; i++) { if (!*L[i][0]) { y += 9; continue; } int t = !*L[i][1]; g_text(c, f, N(16), N(y), L[i][0], t ? 0xffffcc00u : 0xffffffffu); g_text(c, f, N(126), N(y), L[i][1], 0xffb4bcc3u); y += 23; }
 }
 static int input(const char *part) {
@@ -104,7 +108,8 @@ static void button(int b, int v) { down[b] = v;
     if (B[b].dev >= 0) { ev(B[b].dev, EV_KEY, B[b].code, v); ev(B[b].dev, EV_SYN, 0, 0); } else held = v ? now() : 0; }
 
 int main(void) {
-    g2 = is_g2(); int fb = -1; while ((fb = open("/dev/fb0", O_RDWR)) < 0) usleep(200000);
+    g2 = is_g2(); v2 = is_v2(); if (v2) { static const int c[] = { 206, 208, 205, 207, 209, 200 }; for (int i = 0; i < 6; i++) { B[i].dev = BT_KEYS; B[i].code = c[i]; } }
+    int fb = -1; while ((fb = open("/dev/fb0", O_RDWR)) < 0) usleep(200000);
     struct fb_var_screeninfo v; struct fb_fix_screeninfo fx; ioctl(fb, FBIOGET_VSCREENINFO, &v); ioctl(fb, FBIOGET_FSCREENINFO, &fx);
     /* the picture is put together in m and written to the card in runs of changed lines: writing into the card's mapped memory costs a page fault for every 4 KB of every picture */
     uint8_t *m = calloc(1, fx.smem_len), *ch = calloc(1, v.yres + 1); if (!m || !ch) return 1; ioctl(fb, FBIOPAN_DISPLAY, &v);      /* this switches the screen on */
@@ -115,8 +120,8 @@ int main(void) {
     static const int order[] = { 4, 5, 6, 7, 0, 1, 3, 2 };                 /* the video layer lies under the menu's */
     int sw = (int)v.xres, sh = (int)v.yres, pw = sh * 16 / 9, st = sw - pw >= sh / 3 ? sw - pw : 0, redraw = st > 0, moved = 0, tx = 0, ty = 0, lx = -1, ly = -1, id = 1, touch = 0, fresh = 0;
     if (st) strip = (cv_t){ malloc((size_t)st * (size_t)sh * 4), st, sh };
-    static int xi[W], xf[W]; float sc = (float)H / (float)sh; int own = !st && sw == W && sh == H;             /* own: one dot of the goggles is one dot here */
-    for (int x = 0; x < pw && x < W; x++) { float q = ((float)x + .5f) * sc - .5f; if (q < 0) q = 0; xi[x] = (int)q; xf[x] = (int)((q - (float)xi[x]) * 256); if (xi[x] > W - 2) { xi[x] = W - 2; xf[x] = 256; } }
+    static int xi[4096], xf[4096]; const int slow = !access("/dev/g3/slow", F_OK); double drawn = 0; float sc = (float)H / (float)sh; int own = !st && sw == W && sh == H;             /* own: one dot of the goggles is one dot here */
+    for (int x = 0; x < pw && x < 4096; x++) { float q = ((float)x + .5f) * sc - .5f; if (q < 0) q = 0; xi[x] = (int)q; xf[x] = (int)((q - (float)xi[x]) * 256); if (xi[x] > W - 2) { xi[x] = W - 2; xf[x] = 256; } }
     struct pollfd f[2] = { { -1, POLLIN, 0 }, { -1, POLLIN, 0 } }; double look = 0;
     int pic = 0;                                           /* Goggles 2: the finger was put down on the picture (a mod's page), which then counts as the touchpad */
 #define FX (pic ? PX0 + tx * PS / pw : (tx - pw) * 720 / sh)
@@ -141,7 +146,8 @@ int main(void) {
         else if (moved && (tx != lx || ty != ly) && tx < pw) { lx = tx; ly = ty; ev(BT_TOUCH, EV_ABS, ABS_MT_POSITION_X, (int)((float)tx * sc)); ev(BT_TOUCH, EV_ABS, ABS_MT_POSITION_Y, (int)((float)ty * sc)); ev(BT_TOUCH, EV_SYN, 0, 0); }
         moved = 0;
         if (held > 0 && now() - held > 2) { held = 0; if (!fork()) { execl("/system/bin/setprop", "setprop", "sys.powerctl", "shutdown", (char *)NULL); _exit(1); } }
-        int dirty = 0;
+        if (slow && now() - drawn < .1) continue;           /* slow motion: ten pictures a second are enough, the processor belongs to the mod */
+        int dirty = 0; drawn = now();
         for (int i = 0; i < PL_N; i++) {
             uint32_t d = G[i].owner && kill((pid_t)G[i].owner, 0) && errno == ESRCH; if (d != dead[i]) { dead[i] = d; dirty = 1; }
             if (G[i].pushes != seen[i]) { seen[i] = G[i].pushes; dirty = 1; }

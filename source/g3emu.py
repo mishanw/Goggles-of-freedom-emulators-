@@ -2,7 +2,7 @@
 import hashlib, json, os, re, shlex, shutil, socket, struct, subprocess, sys, tarfile, tempfile, threading, time
 WIN = os.name == 'nt' or bool(os.environ.get('G3_AS_WINDOWS'))         # no unix sockets, no Linux disk tools: network ports on this computer only, and a tar file as the inbox
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; NAME = 'Goggles ' + MODEL[1]; UPDATE = open(os.path.join(HERE, 'UPDATE')).read().strip() if os.path.exists(os.path.join(HERE, 'UPDATE')) else '?'
+MODEL = open(os.path.join(HERE, 'MODEL')).read().strip() if os.path.exists(os.path.join(HERE, 'MODEL')) else 'g3'; NAME = 'FPV Goggles V2' if MODEL == 'v2' else 'Goggles ' + MODEL[1]; UPDATE = open(os.path.join(HERE, 'UPDATE')).read().strip() if os.path.exists(os.path.join(HERE, 'UPDATE')) else '?'
 DISKS = os.path.join(HERE, 'disks')
 KEYS = dict(BACK='esc', OK='ret', TWO='tab', FINGER='spc', UP='up', DOWN='down', LEFT='left', RIGHT='right')
 
@@ -55,8 +55,8 @@ class Emu:
         for n in 'cqfv' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
         self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfv'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
-        a = [qemu(), '-M', 'virt', '-cpu', cpu(), '-smp', '4', *(['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
-             '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} {self.append}',
+        a = [qemu(), '-M', 'virt', '-cpu', cpu(), '-smp', '4', *(['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '3072' if MODEL == 'v2' else '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
+             '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} ' + ('mem=2G ' + 'g3.slow=1 ' * bool(self.slow) if MODEL == 'v2' else '') + self.append,
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
              '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', *(['-device', 'virtio-tablet-pci'] if self.size[0] * 9 > self.size[1] * 16 else []), '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{NAME} emulator - Update {UPDATE} (the picture takes a few seconds)']
@@ -211,6 +211,26 @@ def install(work, zips, want=None):
     if MODEL == 'g2' and 'files/mods/sounds/sounds.so' in files: e.sh('f=/data/tinkerglass/config/sounds.conf; mkdir -p /data/tinkerglass/config; [ -e $f ] || printf "sound=Off\\nall=1\\n" > $f')       # as Tinkerglass's own installer does on Goggles 2
     e.sh(f'{TGD} arm; sync', 60, True); e.off(); os.unlink(f'{work}/inbox.img')
 
+def install_v2(e, zips):
+    """FPV Goggles V2: mods that bring their own mod/install.sh, as Tinker V2 does. The same steps as its INSTALL.bat: copy the folder mod into the goggles and run the script there"""
+    import zipfile
+    done = True
+    for z in zips:
+        with zipfile.ZipFile(z) as f:
+            at = sorted((n[:-len('install.sh')] for n in f.namelist() if n.endswith('mod/install.sh')), key=len)
+            if not at: print(f'{os.path.basename(z)}: no mod/install.sh in it, so it is left out. Other files: put them into the folder files.'); continue
+            print('Installing', os.path.basename(z), '(may take some minutes when slow = yes)'); e.sh('rm -rf /tmp/tv2i; mkdir -p /tmp/tv2i', check=True)
+            with tempfile.TemporaryDirectory() as t:
+                for n in f.namelist():
+                    r = n[len(at[0]):]
+                    if not n.startswith(at[0]) or n.endswith('/') or '..' in n.split('/'): continue
+                    p = os.path.join(t, 'x'); open(p, 'wb').write(f.read(n))
+                    if '/' in r: e.sh('mkdir -p ' + shlex.quote('/tmp/tv2i/' + r.rsplit('/', 1)[0]))
+                    e.push(p, '/tmp/tv2i/' + r)
+        c, out = e.sh('sh /tmp/tv2i/install.sh; r=$?; rm -rf /tmp/tv2i; sync; exit $r', 900); print(out.strip()); done = done and not c
+        if c: print('NOT INSTALLED. The reason is in the text above.')
+    return done
+
 HELP = '''  tap                      a tap on the touchpad, or OK
   tap2                     a tap with two fingers (Goggles 2)
   swipe left               also right, up, down
@@ -225,6 +245,7 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)')
+if MODEL == 'v2': HELP = '\n'.join(l for l in HELP.splitlines() if not l.startswith(('  live', '           ', '  tap', '  swipe', '  hold')) or l.startswith('                           goggles')).replace('  key BACK                 also OK', '  key BACK                 a button; also OK')
 def settings(path):
     """the file settings.txt: lines like  slow = yes"""
     try: t = open(path, encoding='utf-8-sig', errors='replace').read() if path else ''
@@ -241,21 +262,25 @@ def main():
     if s.get('slow') == 'yes': o.slow = True
     if s.get('adb') == 'yes': o.adb = True
     fw = (o.firmware or s.get('firmware', '')) if MODEL == 'g2' else ''; os.makedirs(o.work, exist_ok=True)
+    o.v2 = ' '.join(f'g3.{k}={v}' for k, v in (('mode', {'fpv': 'fpv'}.get(s.get('mode', ''))), ('radio', {'1.07': '1070', 'other': 'other'}.get(s.get('radio', ''))), ('fw', {'other': 'other'}.get(s.get('firmware', '')))) if v) if MODEL == 'v2' else ''
     zips = sorted(os.path.join(o.mods, f) for f in os.listdir(o.mods) if f.lower().endswith('.zip')) if o.mods and os.path.isdir(o.mods) else []
-    if zips:
+    if zips and MODEL != 'v2':
         now = ' '.join([hashlib.sha256(open(z, 'rb').read()).hexdigest() for z in zips] + [o.only or '']); seen = os.path.join(o.work, 'installed')
         if not os.path.exists(seen) or open(seen).read() != now:
             import g3install
             try: install(o.work, zips, o.only.split(',') if o.only else None); open(seen, 'w').write(now)
             except g3install.Bad as x: print('\nNOT INSTALLED:', x, '\n')
-    e = Emu(o.work, window=not o.no_window, size=(2400, 1080) if o.big else None, append=f'g3.fw={fw}' if fw else '', slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips else 'Starting the goggles.')
+    e = Emu(o.work, window=not o.no_window, size=(2400, 1080) if o.big else None, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
     e.on().ready(1200 if o.slow else 240); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')
+    if zips and MODEL == 'v2':
+        now = ' '.join(hashlib.sha256(open(z, 'rb').read()).hexdigest() for z in zips); seen = os.path.join(o.work, 'installed')
+        if (not os.path.exists(seen) or open(seen).read() != now) and install_v2(e, zips): open(seen, 'w').write(now)
     if e.adb: print(f'adb: this goggles is emulator-{e.adb - 1}, as in  adb -s emulator-{e.adb - 1} shell    (not in "adb devices"? Then: adb connect 127.0.0.1:{e.adb})')
     elif o.adb: print('adb: no free port between 5555 and 5585, so it is off.')
-    L.start(o.live or s.get('live', 'off'))
+    if MODEL != 'v2': L.start(o.live or s.get('live', 'off'))
     on = [True]
     def watch():                                            # switched off with the Power button, or the window was closed
         while on[0]:
@@ -279,6 +304,7 @@ def main():
                     elif c == 'shot': print(e.shot(os.path.abspath(l[5:].strip())))
                     else: v = [x.strip('"') for x in shlex.split(l, posix=not WIN)]; print(getattr(e, c)(v[1], v[2]))
                 except (KeyError, IndexError, ValueError, OSError, RuntimeError) as x: print('That did not work:', x, '\n' + HELP if isinstance(x, (KeyError, IndexError, ValueError)) else '')
+            elif c == 'live' and MODEL == 'v2': print('The FPV Goggles V2 have no live picture from this computer. Put a radio-FREQUENCY.cs16 file into the folder files, see README.')
             elif c == 'live' and len(w) == 1: print(f'live = {L.what or "off"}' + ('' if not L.what or L.what.startswith(('signal', 'hdzero')) else f', {L.rate():.0f} pictures a second'))
             elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')

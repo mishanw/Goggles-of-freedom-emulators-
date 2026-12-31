@@ -13,7 +13,9 @@ get() { # NAME SHA256 URL...
         [ -z "$u" ] || { echo "downloading $u"; curl -fL --retry 3 -o "$f" "$u" || continue; }
         [ -f "$f" ] && echo "$sum  $f" | sha256sum -c - >/dev/null 2>&1 && return 0
     done; echo "could not get $f, or it is not the file expected"; exit 1; }
-A=arm64-v8a-28_r02.zip; I=linux-image-unsigned-$V-$N; M=linux-modules-$V-$N
+I=linux-image-unsigned-$V-$N; M=linux-modules-$V-$N
+if [ $(cat MODEL) = v2 ]; then . v2/setup.sh; else
+A=arm64-v8a-28_r02.zip
 get $A 86844d2edf6ba7c7f11261f6be3fb37788c985cfcf3b8924cfe9f57a1ccbc0a9 https://dl.google.com/android/repository/sys-img/android/$A
 get $I a2555fb0fb40377bb0335f7acb283c74cfc5f2a3270747d3b5c7554ed02cd829 $U1/$I $U2/$I       # Ubuntu's usual server drops old versions, the second one keeps them
 get $M e5d6ee18f8bb4c84623c274c9c60b771704983e01865d7e58382a86b1f5d38f3 $U1/$M $U2/$M
@@ -38,6 +40,7 @@ RF=modem_firmware/sparrow2/za530_pro; [ $G = g2 ] && RF=modem_firmware/pigeon
 W=tmp/vendor; mkdir -p $W/etc/selinux $W/firmware $W/$RF $W/lib64 $W/bin
 for f in etc/selinux/precompiled_sepolicy etc/selinux/vendor_file_contexts firmware/wifi_board_ww.ini $RF/stand-in.bin lib64/libstand_in.so bin/stand_in; do printf 'emulator stand-in for /vendor/%s\n' $f > $W/$f; done
 (cd $W && find . -type f | sort | xargs sha256sum | sed 's|\./|/vendor/|') > $R/system/etc/g3/vendor.sha256
+fi
 mk() { rm -f "$D/$1.img"; truncate -s $2 "$D/$1.img"; mke2fs -q -F -t ext4 -O ^metadata_csum -L $1 ${3:+-d $3} "$D/$1.img"; }
 echo "making the disks"; mk system 160M $R; mk vendor 128M $W; mk data 512M; mk cache 64M; mk blackbox 256M
 K=$(ls tmp/k/boot/vmlinuz-*); gzip -dc "$K" > "$D/kernel" 2>/dev/null || cp "$K" "$D/kernel"

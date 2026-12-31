@@ -1,0 +1,2 @@
+Put Tinker V2's zip here, packed as it is. Get it from  https://github.com/neonlightzz/tinkerv2
+(green button "Code", then "Download ZIP"). It is installed at the next start. See README.

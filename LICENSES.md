@@ -10,13 +10,15 @@
 | `source/brand-goggles/kestrel-gnd/` | GPL-3.0, [text](source/brand-goggles/kestrel-gnd/LICENSE-GPL-3.0.txt), our addition to [kestrel-gnd](https://github.com/gehee/kestrel-gnd) of fpvOS |
 | `HDZero Goggles/` | our files MIT; inside also [HDZero's goggles program](https://github.com/hd-zero/hdzero-goggle) (MIT) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
 | `Ascent Goggles/` | our files MIT; inside also kestrel-gnd (GPL-3.0, with its source), ar_libre (GPL-2.0 or later) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
+| `source/v2/wtfos/` | programs of others, with their licences beside them: [wtfos-modloader](https://github.com/fpv-wtf/wtfos-modloader) (MIT), [dinit](https://github.com/davmac314/dinit) (Apache-2.0), [inih](https://github.com/benhoyt/inih) (BSD), BusyBox (GPL-2.0, [where its source is](source/v2/wtfos/BUSYBOX.txt)) |
+| `source/v2/src/sdrring.c`, `source/v2/bin/sdrring-emulator.ko` | GPL-2.0 |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
-| `Goggles 3/`, `Goggles 2/`, `Goggles N3/` | the same files, packed; the licences are inside each zip |
+| `Goggles 3/`, `Goggles 2/`, `Goggles N3/`, `FPV Goggles V2/` | the same files, packed; the licences are inside each zip |
 | `Black Hole Tools/` | MIT, except `recorder/` |
 | `Black Hole Tools/recorder/` | [AGPL-3.0-or-later](Black%20Hole%20Tools/recorder/LICENSE.AGPL-3.0) with [Tinkerglass's notice](Black%20Hole%20Tools/recorder/TINKERGLASS-NOTICE.txt); `source/black_hole_client.h` is MIT, so that any mod can copy it |
 | `Goggles Input Analyzer/` | MIT |
 
-The emulator's setup downloads the Android 9 system image from Google and the kernel from Ubuntu. They are not in here and have their own terms, see the readmes.
+The emulator's setup downloads the Android 9 system image (FPV Goggles V2: Android 6) from Google and the kernel from Ubuntu. They are not in here and have their own terms, see the readmes.
 
 ## Thanks to
 
@@ -27,6 +29,8 @@ The emulator's setup downloads the Android 9 system image from Google and the ke
 - toolya (https://toolya.dev) and natartos by grom-labs, on which Tinkerglass is based
 - [OpenOFDM](https://github.com/OpenOFDM/openofdm), also for the .iqp format and how to read the goggles' log
 - Naco (nacofpv) for facts about Goggles 2
+- NeonLightzz for [Tinker V2](https://github.com/neonlightzz/tinkerv2), whose code shows how the FPV Goggles V2 work (none of it is in here)
+- the fpv.wtf team for [WTFOS](https://github.com/fpv-wtf/wtfos) and [dji-moonlight-shim](https://github.com/fpv-wtf/dji-moonlight-shim)
 - the Analog mod, fpvOS, OpenDJI and Open58
 - [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv), the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) and [fpvDROID](https://github.com/Auburn/fpvDROID), whose decoders and test signals the emulator uses
 - MH1412 and RUB-SysSec, whose public recordings were used for checking (not included)
