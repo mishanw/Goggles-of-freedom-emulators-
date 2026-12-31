@@ -1,5 +1,6 @@
 """Loopback flight instruments, timed CSV replay and local comparisons. SPDX-License-Identifier: MIT"""
 import argparse
+from contextlib import contextmanager
 import csv
 import html
 import json
@@ -19,13 +20,13 @@ FONT = dict(zip('0123456789.- ABCDEFGHIKLMNOPRSTUVWY/',
     '57775 75557 75744 75655 74717 72222 55557 55552 55775 55222 11244'.split()))
 
 
-def label(frame, x, y, text, color=WHITE):
+def label(frame, x, y, text, color=WHITE, width=W):
     for char in text:
         for row, bits in enumerate(FONT[char]):
             for col in range(3):
                 if int(bits) & (4 >> col):
                     for line in range(3):
-                        at = ((y+row*3+line)*W + x+col*3)*3
+                        at = ((y+row*3+line)*width + x+col*3)*3
                         frame[at:at+9] = color*3
         x += 12
 
@@ -90,7 +91,7 @@ def packed(path):
             volts=-1, sats=-1))
 
 
-def camera_frame(f, previous, now):
+def camera_frame(f, previous, now, timed=False):
     # tgemu camera/video.h. Read the sequence again after copying each JPEG.
     f.seek(0)
     header = f.read(8)
@@ -103,13 +104,13 @@ def camera_frame(f, previous, now):
         head = f.read(60)
         if len(head) != 60:
             continue
-        seq,size,_,due = struct.unpack_from('<IIqq',head)
+        seq,size,taken,due = struct.unpack_from('<IIqq',head)
         if seq != number or not 0 < size <= 262144 or due > now:
             continue
         image = f.read(size)
         f.seek(offset)
         if len(image) == size and f.read(8) == head[:8]:
-            return number,image
+            return number, (image,taken) if timed else image
     return previous,None
 
 
@@ -117,8 +118,8 @@ def camera_clock():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC)//1000
 
 
-def camera(live, path):
-    from live import video
+@contextmanager
+def video_file(path):
     if not hasattr(time, 'clock_gettime_ns'):
         raise ValueError('Live camera requires the same POSIX host as tgemu')
     with open(path,'r+b',buffering=0) as f:
@@ -127,6 +128,12 @@ def camera(live, path):
         if size != 24+24*262208 or f.read(4) != b'VDEO':
             raise ValueError('Expected a running tgemu camera video buffer')
 
+        yield f
+
+
+def camera(live, path):
+    from live import video
+    with video_file(path) as f:
         def feed(process):
             previous = heartbeat = 0
             deadline = time.monotonic()+5
@@ -178,8 +185,25 @@ def replay(path):
         yield end + 1, None
 
 
+def receive(sock, data, last):
+    for _ in range(128):
+        try:
+            payload = sock.recv(2048)
+        except BlockingIOError:
+            break
+        try:
+            data = values(json.loads(payload))
+        except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+            continue
+        last = time.monotonic()
+    return data,last
+
+
 def source(live, rest):
     mode, _, arg = rest.partition(' ')
+    if mode in ('fpv','fpv-raw'):
+        from native.fpv import run
+        return run(live,arg,raw=mode == "fpv-raw")
     if mode == 'camera':
         return camera(live,arg)
     if mode not in ('udp','replay'):
@@ -198,16 +222,7 @@ def source(live, rest):
             live.check()
             now = time.monotonic()
             if mode == 'udp':
-                for _ in range(128):
-                    try:
-                        payload = sock.recv(2048)
-                    except BlockingIOError:
-                        break
-                    try:
-                        data = values(json.loads(payload))
-                    except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
-                        continue
-                    last = now
+                data,last = receive(sock,data,last)
             else:
                 while now-start >= due:
                     if row is None:

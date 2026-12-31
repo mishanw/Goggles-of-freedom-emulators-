@@ -167,4 +167,4 @@ the port, for example `live iq analog 5705 inset`. See [CS16](native/CS16.md).
 
 See [display timing, analog IQP and signal degradation](native/TESTING.md) for `latency 30`, `live iq iqp 5706` and reproducible tests.
 
-See [tgemu flight and camera support](native/FLIGHT.md) for G2/G3 virtual radio telemetry, link checks, recorded flight replay and visual comparisons.
+See [tgemu flight and camera support](native/FLIGHT.md) for the G2/G3 combined FPV view with live OSD, virtual radio telemetry, link checks, recorded flight replay and visual comparisons.

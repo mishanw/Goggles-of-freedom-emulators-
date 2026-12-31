@@ -1,4 +1,8 @@
 """Opt-in RGB queue to QEMU framebuffer measurement. SPDX-License-Identifier: MIT"""
+from concurrent.futures import ThreadPoolExecutor
+import io
+import os
+import select
 import statistics
 import tempfile
 import time
@@ -88,42 +92,86 @@ def stamp(frame, width, height, size, number):
 
 def read_stamp(path):
     with open(path, 'rb') as f:
-        if f.readline().strip() != b'P6':
-            raise ValueError('Expected QEMU PPM')
-        w, h = map(int, f.readline().split())
-        if f.readline().strip() != b'255':
-            raise ValueError('Expected 8-bit PPM')
-        start = f.tell()
-        video = min(w,h*16//9)
-        for y in (45,55):
-            f.seek(start + (h*y//100)*w*3)
-            line = f.read(video*3)
-            if len(line) < video*3:
-                return None
-            values = [line[(video*(17+2*i)//64)*3+1] for i in range(16)]
-            if any(85 < v < 165 for v in values):
-                continue
-            bits = sum((v > 125) << i for i,v in enumerate(values))
-            if (bits >> 8) == ((bits & 255) ^ 255):
-                return bits >> 8
+        return _read_stamp(f)
+
+
+def _read_stamp(f):
+    if f.readline().strip() != b'P6':
+        raise ValueError('Expected QEMU PPM')
+    w, h = map(int, f.readline().split())
+    if f.readline().strip() != b'255':
+        raise ValueError('Expected 8-bit PPM')
+    start = f.tell()
+    video = min(w,h*16//9)
+    for y in (45,55):
+        f.seek(start + (h*y//100)*w*3)
+        line = f.read(video*3)
+        if len(line) < video*3:
+            return None
+        values = [line[(video*(17+2*i)//64)*3+1] for i in range(16)]
+        if any(85 < v < 165 for v in values):
+            continue
+        bits = sum((v > 125) << i for i,v in enumerate(values))
+        if (bits >> 8) == ((bits & 255) ^ 255):
+            return bits >> 8
     return None
+
+
+def pipe_stamp(emu, pool, path):
+    """Drain a QMP dump without writing a full framebuffer to disk."""
+    # Keep both ends open. A separate completion pipe wakes the reader even
+    # when QEMU errors before opening the FIFO or the OS misses a FIFO EOF.
+    fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    signal, notify = os.pipe()
+
+    def drain():
+        buf = io.BytesIO()
+        while True:
+            ready = select.select([fd,signal],[],[])[0]
+            while True:
+                try:
+                    data = os.read(fd, 128*1024)
+                except BlockingIOError:
+                    break
+                if not data:
+                    break
+                buf.write(data)
+            if signal in ready:
+                buf.seek(0)
+                return buf
+
+    try:
+        reader = pool.submit(drain)
+        try:
+            emu.qmp('screendump',filename=path,format='ppm')
+        finally:
+            os.write(notify,b'1')
+            buf = reader.result()
+        return _read_stamp(buf)
+    finally:
+        os.close(notify)
+        os.close(signal)
+        os.close(fd)
 
 
 def track(emu, live, count):
     """Sample a running stream. An unseen marker may have fallen between polls."""
-    sent, seen = {}, {}
+    sent, seen, origins, total = {}, {}, {}, {}
     dumps = 0
     capture = 0.0
 
-    def mark(w, h, frame, size):
+    def mark(w, h, frame, size, origin=None):
         if len(sent) == count:
             return frame
         number = (len(sent)*73+37) % 256
         sent[number] = time.monotonic()
+        if origin is not None:
+            origins[number] = origin
         return stamp(frame,w,h,size,number)
 
-    with tempfile.TemporaryDirectory(prefix='display-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='display-') as tmp, ThreadPoolExecutor(1) as pool:
         path = str(Path(tmp)/'frame.ppm')
+        fifo = False
         with live.cv:
             live.mark = mark
         try:
@@ -138,15 +186,28 @@ def track(emu, live, count):
                         continue
                     if len(sent) == count and time.monotonic()-sent[next(reversed(sent))] > .3:
                         break
+                    latest = next(reversed(sent))
+                    # A full QEMU dump immediately at enqueue stalls the transfer.
+                    wait = sent[latest]+.005-time.monotonic() if latest in origins else 0
+                if wait > 0:
+                    time.sleep(wait)
+                if origins and not fifo and hasattr(os,'mkfifo'):
+                    os.mkfifo(path,0o600)
+                    fifo = True
                 start = time.monotonic()
-                emu.qmp('screendump', filename=path, format='ppm')
+                if fifo:
+                    number = pipe_stamp(emu,pool,path)
+                else:
+                    emu.qmp('screendump', filename=path, format='ppm')
+                    number = read_stamp(path)
                 capture += time.monotonic()-start
                 dumps += 1
-                number = read_stamp(path)
                 now = time.monotonic()
                 with live.cv:
                     if number in sent:
                         seen.setdefault(number,1000*(now-sent[number]))
+                        if number in origins:
+                            total.setdefault(number,1000*(now-origins[number]))
                 # Bound repeated reads of a stale screen, including QMP time.
                 time.sleep(max(.002, .011 - (now-start)))
         finally:
@@ -154,7 +215,13 @@ def track(emu, live, count):
                 live.mark = None
     if len(seen) < 2:
         raise RuntimeError(f'{len(seen)} of {len(sent)} markers observed. Check the source and close menus.')
-    return dict(marked=len(sent), observed=len(seen), dumps=dumps,
+    extra = {}
+    if len(total) >= 2:
+        extra = dict(camera_median_ms=round(statistics.median(total.values()),2),
+                     camera_p95_ms=round(statistics.quantiles(total.values(),n=20,method='inclusive')[18],2),
+                     camera_max_ms=round(max(total.values()),2),
+                     camera_below_40=sum(t < 40 for t in total.values()))
+    return dict(marked=len(sent), observed=len(seen), **extra, dumps=dumps,
                 capture_ms=round(1000*capture,2),
                 median_ms=round(statistics.median(seen.values()),2),
                 p95_ms=round(statistics.quantiles(seen.values(),n=20,method='inclusive')[18],2))

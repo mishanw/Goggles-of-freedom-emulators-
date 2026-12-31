@@ -69,8 +69,8 @@ for w, model in files.items():
 for n in sorted(has):
     if not n or n.endswith(('/', '.bat', '.cmd')) or n == 'emulator/windows.py': continue
     b = z.read(f'{top}/{n}'); f = n.rsplit('/', 1)[-1]
-    if n in ('emulator/native/display_probe.py','emulator/native/flight.py',
-             'emulator/native/tg_link.py','emulator/native/FLIGHT.md') and title in ('Goggles 2', 'Goggles 3'): continue
+    if n in ('emulator/native/display_probe.py','emulator/native/flight.py','emulator/native/fpv.py',
+             'emulator/native/tg_link.py','emulator/native/build_tg_camera.sh','emulator/native/FLIGHT.md') and title in ('Goggles 2', 'Goggles 3'): continue
     if n.startswith('emulator/') and n.count('/') == 1 and f in CODE: continue
     if n == 'README.txt':
         b = readme(b.decode())
@@ -86,7 +86,7 @@ if not brand: put('emulator/start.py', rd('win', 'windows.py').replace('What STA
 if title in ('Goggles 2', 'Goggles 3'):
     # Only ship reproducible sources, never local builds or dependency checkouts.
     for folder, names in {
-        'native': 'flight.py tg_link.py FLIGHT.md flightbench.py camerabench.py channel.h iqp.h channelbench.py display_probe.py guestbench.py TESTING.md README.md CS16.md CMakeLists.txt iq.cpp iqbench.py send_iq.py avatar.sh build.sh picture.sh picture.c stream.cpp streambench.py bench.py',
+        'native': 'build_tg_camera.sh fpv.py fpvbench.py flight.py tg_link.py FLIGHT.md flightbench.py camerabench.py channel.h iqp.h channelbench.py display_probe.py guestbench.py TESTING.md README.md CS16.md CMakeLists.txt iq.cpp iqbench.py send_iq.py avatar.sh build.sh picture.sh picture.c stream.cpp streambench.py bench.py',
         'src/signals': 'ascent-rx.c ascent-tx.c ar8030_burst_test_data.c',
         'tests': 'flight_test.py channel.py direct_picture.py native_replay.py receiver.py stream_recovery.py display_modes.py',
     }.items():

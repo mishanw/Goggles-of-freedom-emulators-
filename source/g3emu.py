@@ -264,6 +264,8 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   push file /data/x        copies a file into the goggles;  pull /data/x file  gets one out
   shot picture.png         saves the picture
   latency [COUNT]          G2/G3: mark live video or use idle test cards (default 30)
+  live flight fpv PORT FILE  tgemu camera with live telemetry OSD
+  live flight fpv-raw PORT FILE  50 fps before simulated video delay
   live flight udp PORT     G2/G3: tgemu instruments (loopback, default 14550)
   live flight replay FILE  timed CSV or tgemu packed NPZ
   live flight camera FILE  running tgemu video file, camera_full=true
@@ -297,7 +299,9 @@ def main():
     a.add_argument('work', help='folder for this pretend pair of goggles (kept between starts)'); a.add_argument('--inbox', help='folder to show at /tmp/inbox'); a.add_argument('--files', help='the same, but only if there is something in it'); a.add_argument('--no-window', action='store_true'); a.add_argument('--big', action='store_true', help='a window of 2400 x 1080 instead of 1600 x 720')
     a.add_argument('--mods', help='folder with Tinkerglass\'s zip and mods\' zips: installed when they changed since the last start'); a.add_argument('--only', help='of those, only these mods (ids with commas between)')
     a.add_argument('--firmware', choices=('01.12', '01.14'), help='Goggles 2: the firmware version the goggles name'); a.add_argument('--slow', action='store_true', help='time inside runs only as fast as this computer keeps up'); a.add_argument('--adb', action='store_true', help='let the adb program of this computer reach the goggles'); a.add_argument('--live', help='a live picture from this computer: open58, "window NAME", screen, "camera NAME", "file PATH", signal or off'); a.add_argument('--settings', help='text file with the same choices')
+    a.add_argument('--fpv-native', action='store_true', help='G2/G3: match the 768x576 tgemu camera height')
     o = a.parse_args(); s = settings(o.settings)
+    native_view = MODEL in ('g2','g3') and (o.fpv_native or s.get('fpv_native') == 'yes')
     if s.get('slow') == 'yes': o.slow = True
     if s.get('adb') == 'yes': o.adb = True
     global CAREFUL
@@ -311,7 +315,10 @@ def main():
             import g3install
             try: install(o.work, zips, o.only.split(',') if o.only else None); open(seen, 'w').write(now)
             except g3install.Bad as x: print('\nNOT INSTALLED:', x, '\n')
-    e = Emu(o.work, window=not o.no_window, size=(2400, 1080) if o.big else None, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
+    size = (2400,1080) if o.big else None
+    if native_view and not o.big:
+        size = (1024 if o.no_window else 1280,576)
+    e = Emu(o.work, window=not o.no_window, size=size, append=f'g3.fw={fw}' if fw else o.v2, slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips and MODEL != 'v2' else 'Starting the goggles.')
     import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)

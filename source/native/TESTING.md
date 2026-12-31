@@ -5,7 +5,7 @@
 Type `latency 30` at the emulator prompt. The count can be 2–200.
 With `live off` the command displays a warmup card, then sends one numbered
 960×540 card at a time. Close menus and mods that cover the picture first.
-With a host IQ, receiver, file or -pc source running, it temporarily marks
+With a flight, host IQ, receiver, file or -pc source running, it marks
 the next pictures with two small bands. The bands include a frame number
 and its complement. Normal playback has no bands or screenshot polling.
 
@@ -16,6 +16,12 @@ physical monitor scanout. An unobserved number can mean a replaced frame,
 a covered picture or a missed poll. Medians and p95 describe observed markers
 only. The idle test waits for each card, so it measures a different workload
 from a continuous stream. Inspired by [tgemu's pixel checks](https://github.com/tinkerglass-org/tgemu/blob/main/docs/display.md).
+
+For [combined FPV views](FLIGHT.md), the probe also tracks camera capture
+to first framebuffer observation. POSIX builds pass the PPM through a local
+named pipe, avoiding a full screenshot file on disk. This still costs a
+screen capture and a full pixel transfer. `capture_ms` includes reading the
+marker. Use `camera_below_40` alongside the observed and requested counts.
 
 ## Analog recordings
 
@@ -108,7 +114,7 @@ any the source never produced. The p95 limit is exclusive.
 During live measurement, the sampler waits for the next submission once
 the newest marker is visible. It spaces repeated captures by at least
 11 ms including QMP time. Each dump still transfers a whole PPM.
-`capture_ms` sums wall time inside QMP calls, including waits.
+`capture_ms` sums wall time capturing screenshots and reading the stamps.
 
 In a separate before/after replay without idle cards on the same Mac,
 the six live tests together used 411 → 325 dumps and 4.76 → 2.61 seconds

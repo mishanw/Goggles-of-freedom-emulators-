@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from native import flight
+from native import flight, fpv
 
 
 class FlightTests(unittest.TestCase):
@@ -24,6 +24,35 @@ class FlightTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             flight.values(dict(data,altitude=float('nan')))
 
+    def test_overlay(self):
+        data = dict.fromkeys(flight.FIELDS,0.)
+        data.update(speed=12.3,volts=16.4,altitude=125,sats=8)
+        view = bytearray([88])*fpv.PIXELS
+        fresh = fpv.overlay(view.copy(),data,False)
+        lost = fpv.overlay(view.copy(),data,True)
+        self.assertEqual(len(fresh),len(view))
+        self.assertEqual(len(lost),len(view))
+        self.assertEqual(lost,fpv.overlay(view.copy(),None,True))
+        self.assertNotEqual(fresh,lost)
+        # Film is retained across the middle of the picture, outside the reticle.
+        at = 180*fpv.WIDTH*3
+        self.assertEqual(view[at:at+768],fresh[at:at+768])
+        self.assertNotEqual(fresh,fpv.overlay(view.copy(),dict(data,roll=1.2),False))
+
+    def test_raw(self):
+        seq, taken = 7, 912345678
+        buf = bytearray(fpv.RAW_SIZE)
+        at = 8 + fpv.SLOT
+        struct.pack_into('<I',buf,4,seq)
+        struct.pack_into('<I4xq',buf,at,seq,taken)
+        buf[at+16] = 99
+        number, (pixels,t) = fpv.raw_frame(io.BytesIO(buf),6)
+        self.assertEqual((number,t,len(pixels),pixels[0]),(seq,taken,fpv.PIXELS,99))
+        self.assertEqual(fpv.raw_frame(io.BytesIO(buf),seq),(seq,None))
+        self.assertEqual(fpv.raw_frame(io.BytesIO(buf[:at+24]),6),(6,None))
+        struct.pack_into('<I',buf,at,1)
+        self.assertEqual(fpv.raw_frame(io.BytesIO(buf),6),(6,None))
+
     def test_camera(self):
         buf = bytearray(24+3*262208)
         struct.pack_into('<4sI',buf,0,b'VDEO',2)
@@ -32,6 +61,7 @@ class FlightTests(unittest.TestCase):
             struct.pack_into('<IIqq',buf,offset,i,2,0,100*i)
             buf[offset+60:offset+62] = bytes([i,i])
         self.assertEqual(flight.camera_frame(io.BytesIO(buf),0,150),(1,b'\x01\x01'))
+        self.assertEqual(flight.camera_frame(io.BytesIO(buf),0,150,timed=True),(1,(b'\x01\x01',0)))
         self.assertEqual(flight.camera_frame(io.BytesIO(buf),1,150),(1,None))
         self.assertEqual(flight.camera_frame(io.BytesIO(buf),1,200),(2,b'\x02\x02'))
         struct.pack_into('<I',buf,24+2*262208+4,262145)

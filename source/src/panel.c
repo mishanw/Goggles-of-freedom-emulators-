@@ -88,7 +88,20 @@ rest:
     static const char *const LV[][2] = { { "Keys", "" }, { "Arrow keys", "up, down, left, right" }, { "Enter", "OK" }, { "Esc", "BACK" }, { "Ctrl+Alt+G", "free the mouse" }, { "", "" },
         { "On the home screen", "" }, { "OK or right", "menu" }, { "", "" }, { "In Analog FPV", "" }, { "Up, down", "channel" }, { "Left, right", "band" }, { "BACK twice", "leave" }, { "", "" }, { "Power", "hold 2 s: off" } };
     const char *const (*L)[2] = g2 ? L2 : v2 ? LV : L3; _Static_assert(sizeof L2 == sizeof L3 && sizeof LV == sizeof L3, "as many lines");
-    int y = 366; for (size_t i = 0; i < sizeof L3 / sizeof L3[0]; i++) { if (!*L[i][0]) { y += 9; continue; } int t = !*L[i][1]; g_text(c, f, N(16), N(y), L[i][0], t ? 0xffffcc00u : 0xffffffffu); g_text(c, f, N(126), N(y), L[i][1], 0xffb4bcc3u); y += 23; }
+    int y = 366;
+    for (size_t i = 0; i < sizeof L3 / sizeof L3[0]; i++) {
+        const char *key = L[i][0], *action = L[i][1];
+        if (!*key) { y += 9; continue; }
+        /* The 576-line camera window has a 256-pixel strip and a fixed font. */
+        if (strip.h == 576) {
+            if (!strcmp(key, "Arrow keys")) key = "Arrows";
+            if (!strcmp(action, "up, down, left, right")) action = "move";
+            if (!strcmp(action, "buttons and menu")) action = "select";
+        }
+        g_text(c, f, N(16), N(y), key, !*action ? 0xffffcc00u : 0xffffffffu);
+        g_text(c, f, strip.h == 576 ? 112 : N(126), N(y), action, 0xffb4bcc3u);
+        y += 23;
+    }
 }
 static int input(const char *part) {
     for (int i = 0; i < 20; i++) { char p[64], n[80] = ""; snprintf(p, sizeof p, "/dev/input/event%d", i); int f = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC); if (f < 0) continue; ioctl(f, EVIOCGNAME(sizeof n - 1), n); if (strstr(n, part)) return f; close(f); }

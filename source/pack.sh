@@ -14,10 +14,10 @@ case "$M" in
     g2|g3)
         mkdir -p "$L/native" "$W/emulator/native"
         for dst in "$L/native" "$W/emulator/native"; do
-            cp native/flight.py native/tg_link.py native/FLIGHT.md "$dst/"
+            cp native/build_tg_camera.sh native/flight.py native/fpv.py native/tg_link.py native/FLIGHT.md "$dst/"
         done
         cp native/display_probe.py "$W/emulator/native/"
-        cp native/flightbench.py native/camerabench.py "$L/native/"
+        cp native/fpvbench.py native/flightbench.py native/camerabench.py "$L/native/"
         cp native/channel.h native/iqp.h native/channelbench.py native/display_probe.py native/guestbench.py native/TESTING.md "$L/native/"
         cp native/README.md native/avatar.sh native/build.sh native/picture.sh native/stream.cpp native/picture.c native/bench.py native/streambench.py "$L/native/"
         cp native/CS16.md native/CMakeLists.txt native/iq.cpp native/iqbench.py native/send_iq.py "$L/native/"

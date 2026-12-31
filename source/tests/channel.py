@@ -1,5 +1,8 @@
 """Offline protocol, option and marker checks. Run after building native/iq-rx."""
 import io
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import struct
 import subprocess
@@ -36,6 +39,36 @@ class Tests(unittest.TestCase):
         self.assertEqual(result['observed'],3)
         self.assertEqual(result['dumps'],3)
         self.assertIsNone(source.mark)
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'POSIX screenshot transport')
+    def test_camera_clock_and_pipe(self):
+        source, emu = Mock(), Mock()
+        source.cv = MagicMock()
+        frame = bytes(960*540*3)
+
+        def publish(timeout):
+            source.picture = source.mark(960,540,frame,(1920,1080),time.monotonic()-.05)
+
+        def capture(cmd, filename, format):
+            Path(filename).write_bytes(b'P6\n960 540\n255\n' + source.picture)
+
+        source.cv.wait.side_effect = publish
+        emu.qmp.side_effect = capture
+        result = display_probe.track(emu,source,3)
+        self.assertEqual(result['observed'],3)
+        self.assertEqual(result['camera_below_40'],0)
+        self.assertGreaterEqual(result['camera_median_ms']-result['median_ms'],49)
+        self.assertIsNone(source.mark)
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'POSIX screenshot transport')
+    def test_pipe_error(self):
+        emu = Mock()
+        emu.qmp.side_effect = RuntimeError('no display')
+        with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(1) as pool:
+            path = Path(tmp)/'frame'
+            os.mkfifo(path)
+            with self.assertRaisesRegex(RuntimeError,'no display'):
+                display_probe.pipe_stamp(emu,pool,path)
 
     def test_report(self):
         row = dict(observed=32, marked=32, p95_ms=39, median_ms=18, dumps=50)

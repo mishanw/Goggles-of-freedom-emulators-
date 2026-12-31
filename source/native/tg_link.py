@@ -9,10 +9,45 @@ import os
 from pathlib import Path
 import socket
 import sys
+import struct
 import tempfile
 import time
 
 HOST = '127.0.0.1'
+
+
+async def render(sim, args):
+    """Drive the standalone camera from this flight's sight datagrams."""
+    from chain.field import HOME, metres
+    loop = asyncio.get_running_loop()
+    with socket.socket(type=socket.SOCK_DGRAM) as sight:
+        sight.bind((HOST,sim.ports['sight']))
+        sight.setblocking(False)
+        env = dict(os.environ)
+        env.pop('TGEMU_RAW',None)
+        env.setdefault('OMP_NUM_THREADS','4')
+        env.setdefault('OMP_WAIT_POLICY','passive')
+        if args.raw:
+            env['TGEMU_RAW'] = str(args.raw)
+        camera = await asyncio.create_subprocess_exec(
+            args.camera.resolve(), args.video, str(sim.set.get('seed',1)), '1',
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, env=env)
+        epoch = time.clock_gettime(time.CLOCK_MONOTONIC) - time.monotonic() + sim.start
+        try:
+            while True:
+                packet = await loop.sock_recv(sight, 2048)
+                if len(packet) != 144:
+                    continue
+                state = struct.unpack('<18d',packet)
+                east,north = metres(state[15],state[14])
+                camera.stdin.write(struct.pack('<10d',epoch+state[0],east,north,state[16]-HOME[2]+.15,
+                    *state[7:11],sim.set.get('camera_angle',25),sim.set.get('video_delay',40)))
+                await camera.stdin.drain()
+        finally:
+            camera.stdin.close()
+            if camera.returncode is None:
+                camera.terminate()
+            await camera.wait()
 
 
 async def bridge(args, folder):
@@ -28,6 +63,8 @@ async def bridge(args, folder):
     if 'board' in settings or 'board' in run.load(args.scenario, settings, check=False)['parts']:
         raise ValueError('Choose a scenario without a USB board')
     sim = Flight(args.scenario, settings, folder=folder)
+    if args.camera and 'camera' in sim.parts:
+        raise ValueError('The external camera needs a scenario without a camera part')
     received = 0
     started = time.monotonic()
     fields = dict(pitch=0., roll=0., yaw=0., speed=0., altitude=0., volts=0., sats=0)
@@ -59,10 +96,16 @@ async def bridge(args, folder):
 
         loop = asyncio.get_running_loop()
         loop.add_reader(sock, receive)
+        renderer = asyncio.create_task(render(sim,args)) if args.camera else None
         failed = []
         try:
             await sim.begin()
-            await asyncio.sleep(args.seconds)
+            if renderer:
+                await asyncio.wait([renderer], timeout=args.seconds)
+                if renderer.done():
+                    renderer.result()
+            else:
+                await asyncio.sleep(args.seconds)
             if args.check:
                 for hop in sim.hops:
                     before = received
@@ -94,6 +137,12 @@ async def bridge(args, folder):
         finally:
             loop.remove_reader(sock)
             await sim.stop()
+            if renderer:
+                renderer.cancel()
+                try:
+                    await renderer
+                except asyncio.CancelledError:
+                    pass
 
 
 def main():
@@ -105,9 +154,24 @@ def main():
     parser.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--record', type=Path)
+    parser.add_argument('--camera', type=Path, help='standalone tgemu camera executable')
+    parser.add_argument('--video', type=Path, help='new shared video file')
+    parser.add_argument('--raw', type=Path, help='additional new raw RGB buffer before link simulation')
     args = parser.parse_args()
+    if args.raw and not args.camera:
+        parser.error('--raw requires --camera and --video')
+    if bool(args.camera) != bool(args.video):
+        parser.error('Use --camera and --video together')
     if not 1 <= args.port <= 65535 or not 0 < args.seconds <= 86400:
         parser.error('Expected a valid UDP port and a duration up to one day')
+    if args.video:
+        if not args.camera.is_file():
+            parser.error('Camera executable missing')
+        if args.raw and (args.raw == args.video or args.raw.exists()):
+            parser.error('Use distinct new video and raw file names')
+        args.video.touch(mode=0o600, exist_ok=False)
+        if args.raw:
+            args.raw.touch(mode=0o600, exist_ok=False)
     os.environ.setdefault('TGEMU_JOBS', str(os.cpu_count() or 1))
     sys.path.insert(0, str(args.checkout.resolve()))
     with tempfile.TemporaryDirectory(prefix='gof-') as tmp:

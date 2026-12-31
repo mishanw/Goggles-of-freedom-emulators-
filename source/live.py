@@ -271,14 +271,14 @@ class Live:
     def wait(self, s): time.sleep(s); self.check()
     def say(self, t):
         if t != self.said: self.said = t; self.tell(t)
-    def show(self, w, h, b, size):
+    def show(self, w, h, b, size, origin=None):
         with self.cv:
             if self.streaming:
                 self.last_picture = time.monotonic()
                 if 'picture' in self.queue:
                     self.replaced += 1
             if self.mark is not None:
-                b = self.mark(w, h, b, size)
+                b = self.mark(w, h, b, size) if origin is None else self.mark(w,h,b,size,origin)
             self.queue['picture'] = (1, w, h, *size, b)
             self.cv.notify_all()
 
@@ -385,7 +385,7 @@ class Live:
         if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: flight udp PORT, flight replay FILE, open58, window NAME, screen, camera NAME, file PATH, file-rate PATH, receiver PORT, iq MODE PORT, signal, hdzero, avatar, ascent, avatar-pc, ascent-pc, openipc, radio FILE, off'); return
         if name in ('window', 'file', 'file-rate') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
-        self.streaming = name in ("iq", "receiver")
+        self.streaming = name in ("iq", "receiver") or (name == "flight" and rest.startswith(("fpv ", "fpv-raw ")))
         self.replaced = 0
         def run():
             while True:

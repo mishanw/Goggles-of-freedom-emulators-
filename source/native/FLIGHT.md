@@ -40,6 +40,91 @@ Use `--scenario` and repeat `--set NAME=VALUE` for other installed parts.
 USB board scenarios are excluded. The bridge's temporary run directory
 is removed on normal exit. Only the requested CSV is exported.
 
+## Combined camera and telemetry
+
+For a low-latency view, start the drone, radio and standalone camera
+together in one terminal. Give each run new file names. Use a trusted
+local checkout and its own camera executable. The command runs until the
+specified time or Ctrl-C. Use the same POSIX computer for both processes.
+
+If the checkout has no camera executable, compile the standalone renderer
+with `sh native/build_tg_camera.sh /path/to/tgemu /path/to/camera`.
+On macOS this needs Apple Clang and Homebrew libomp. On Linux use GCC
+with OpenMP. The helper uses tgemu's sources in place and creates one
+local executable. See tgemu's AGPL licence before redistributing it.
+
+For live raw preview on busy hosts, pass `--latest` before the two paths.
+This compiles a temporary copy with a scheduling change. If the renderer
+is at least one 20 ms capture behind, it skips whole overdue periods
+before requesting the next pose. It keeps the 50 Hz grid and records the
+actual selected capture time. This trades frames for freshness during
+overload. It leaves the checkout and the JPEG-only schedule unchanged.
+The helper stops if the expected tgemu source line has changed.
+
+To match the camera resolution, set `fpv_native = yes` in settings.txt
+before boot or use `--fpv-native` with g3emu.py. The window is 1280×576
+including the button strip. With `--no-window` it is 1024×576.
+`--big` takes precedence. This is optional and leaves the defaults alone.
+
+```sh
+python3 -I native/tg_link.py /path/to/tgemu --seconds 120 --port 14550 \
+  --camera /path/to/camera --video /tmp/tg-video --raw /tmp/tg-raw \
+  --set flight=tour --set wait=0 --set wifi_busy=50
+```
+
+In either emulator type `live flight fpv-raw 14550 /tmp/tg-raw`. The overlay
+shows simulated link status, heading, satellites, ground speed, altitude,
+battery voltage, pitch and bank. The center dot stays fixed. Numeric
+readings and attitude bars disappear when telemetry stops for half a
+second. Video continues. `live` reports the guest's recent pull rate.
+`latency 150` temporarily marks frames. `live off` closes the viewer.
+
+The renderer receives the same simulated poses as the flight controller.
+The OSD uses the latest received telemetry, so Wi-Fi stalls can leave the
+instruments behind the camera. The receiver checks arrival time, which
+cannot detect an old measurement inside a newly delivered packet. These
+are host overlays in the RGB video plane. Mods do not receive CRSF from it.
+
+| View | Producer | Timing |
+|---|---|---|
+| `live flight fpv-raw PORT RAW_FILE` | `--camera EXE --video FILE --raw RAW_FILE` | Up to 50 fps RGB before tgemu's video delay and freezes. No JPEG dependency. |
+| `live flight fpv PORT FILE` | `--camera EXE --video FILE` | Up to 25 fps JPEG with the simulated link. The default delay is 40 ms. Add `--set video_delay=0` to remove only that delay. |
+
+Raw mode changes the renderer's freeze behavior. Omit `--raw` when
+testing simulated freezes. The JPEG OSD needs libturbojpeg on the host
+(Homebrew jpeg-turbo or Debian libturbojpeg0). The viewer writes a
+heartbeat only for JPEG. Both modes check the slot again after copying.
+Use the external camera with scenarios without a bundled camera part.
+The files remain on disk after the bridge exits. Only point these commands
+at live tgemu buffers.
+
+### Combined-view test
+
+```sh
+python3 -I native/fpvbench.py g2 DISKS TGEMU CAMERA --panel bin/g3panel
+python3 -I native/fpvbench.py g3 DISKS TGEMU CAMERA --panel bin/g3panel --fpv-native \
+  --delays -1 -1 -1 --require-40
+```
+
+The default sweep tests JPEG at 40 and 0 ms, then three raw trials.
+Use `--shots DIR` to save one unmarked PPM after each measurement.
+`--require-40` fails for any trial with camera p95 at or above 40 ms or
+fewer than 95% of requested markers seen. It also checks telemetry recovery.
+Timing starts three seconds after first telemetry on a moving tour with
+50% busy Wi-Fi at −85 dBm and a 600 ms stall at 4.5 seconds. The camera
+uses four OpenMP threads and passive waits by default. Override these
+with OMP_NUM_THREADS and OMP_WAIT_POLICY.
+
+The camera clock starts at the renderer's middle-row capture timestamp
+and includes rendering, any simulated delay or freezes, host processing,
+OSD and guest display delivery. RGB timing starts after compositing.
+Both end when the QEMU screen dump first shows the marker and include
+probe overhead. The probe waits 5 ms after FPV submission before its
+first dump to avoid competing with the initial transfer. The PPM stream
+travels through a named pipe so the probe does not write a framebuffer
+file for each poll. Physical monitor
+scanout and telemetry age are outside these measurements.
+
 ## Replay and compare
 
 Type `live flight replay /path/to/links.csv` to loop at the original packet
@@ -70,7 +155,7 @@ video buffer, never a recording or an unrelated file. This needs FFmpeg.
 The viewer writes the eight-byte viewer heartbeat into the shared header
 to request JPEGs, checks the frame number before and after each read and
 waits until the producer's presentation time. It uses the newest eligible
-frame. Camera and instrument views are separate sources. For a camera
+frame. This camera-only mode omits the OSD. For a camera
 scenario running outside the bridge, use that scenario's own run folder.
 
 ## Reproduce the measurements
@@ -115,3 +200,39 @@ clock_nanosleep using relative nanosleep. It used a 40 ms simulated
 presentation delay **before** RGB submission. Only the standalone renderer
 was tested on macOS. Full Linux flight stacks, physical radios, real
 Blackbox data and DJI's proprietary air link were outside these tests.
+### Combined FPV results
+
+Apple Silicon, HVF, Update 7 disks, PR panel, 1280×576 with button strip.
+These moving trials used the optional `--latest` camera build and raw view.
+Times include the camera renderer, telemetry overlay and the screenshot probe.
+Each trial marked 150 frames. FPS measures recent guest pulls.
+
+| Model · trial | Observed | Under 40 ms | Camera median / p95 / max ms | RGB p95 ms | FPS |
+|---|---:|---:|---|---:|---:|
+| g2 · 0 | 149 | 147 | 26.25 / 31.41 / 121.65 | 9.96 | 49.98 |
+| g2 · 1 | 150 | 150 | 29.94 / 32.1 / 33.98 | 9.76 | 49.85 |
+| g2 · 2 | 150 | 150 | 26.51 / 28.29 / 36.4 | 9.88 | 50.28 |
+| g3 · 0 | 150 | 149 | 27.54 / 29.7 / 46.79 | 10.09 | 49.98 |
+| g3 · 1 | 150 | 150 | 27.26 / 28.69 / 30.91 | 9.84 | 49.98 |
+| g3 · 2 | 150 | 149 | 26.71 / 31.29 / 89.71 | 9.94 | 50.02 |
+
+These short tests measure observed markers. A missed marker has unknown latency.
+Host load varied substantially. Earlier runs under heavy contention missed
+the target, including a G2 raw trial at 1280×720 with 78/150 observations
+and 546.24 ms camera p95. A change in host load can affect the results as
+much as a change in code. The simulated JPEG link with its default 40 ms
+delay cannot meet a 40 ms total budget.
+
+The source tree contains `native/FPV_RESULTS.csv` with all trial summaries.
+The scripted trials initially sampled on the ground. Tour trials fly from
+takeoff. File and pipe refer to screenshot transport. Native adds the
+576-line display. Latest includes the renderer scheduling change and the
+final screenshot reader. Two earlier G3 native trials marked
+`invalid-pipe-stall` waited on a missed FIFO end-of-file signal. They
+are probe failures, excluded from the timing comparison. The final reader
+uses a separate completion pipe.
+
+After shortening the button-strip labels, one further run per guest
+(`tour-labels`) observed all 150/150 frames below 40 ms on each model.
+Camera median / p95 / max was 27.40 / 28.53 / 30.07 ms for G2 and
+26.38 / 28.08 / 30.41 ms for G3. Both ran at approximately 50 fps.
