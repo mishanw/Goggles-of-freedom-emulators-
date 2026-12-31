@@ -59,7 +59,7 @@ The goggles can show a live picture that your computer receives: from [Open58](h
 
 - **Untested with a real adapter running live and on real Windows.** Made-up signals gave 18 pictures a second for analog and 11 for HDZero on Linux.
 - Your computer decodes the signal, the goggles show the finished picture. So this doesn't test a mod.
-- On Goggles 3, `live signal` feeds the raw analog signal to the goggles' own Analog mod instead. It decodes in slow motion, about 8 times slower than real.
+- On Goggles 3, `live signal` feeds the raw analog signal to the goggles' own Analog mod instead. It decodes in slow motion, about 8 times slower than real. Tried with a [real recording of a drone](source/real-analog-recording.png).
 
 ### What you should know
 
