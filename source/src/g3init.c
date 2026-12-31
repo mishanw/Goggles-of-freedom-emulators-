@@ -14,6 +14,8 @@
 #include <fcntl.h>
 #include "buttons.h"
 #include <linux/uinput.h>
+#include <net/if.h>
+#include <sys/ioctl.h>
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
@@ -343,8 +345,10 @@ int main(void) {
     sys_make(); buttons_make(); modules();
     /* where Tinkerglass finds the stock kernel's SELinux word: a file in memory that says "enforcing" at every power-on */
     unlink("/dev/mem"); int mem = n3 ? -1 : open("/dev/mem", O_RDWR | O_CREAT | O_CLOEXEC, 0600); const uint32_t word = g2 ? 1 : 0x01000100; if (mem >= 0) { ftruncate(mem, 64 << 20); pwrite(mem, &word, 4, g2 ? 0x12c85b4 : 0x17b6648); close(mem); }     /* no address is known for the N3 */
-    const char *dv[] = { g2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display" }; for (int i = 0; i < 2; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));
+    const char *dv[] = { g2 ? "/dev/ion" : "/dev/ion0", "/dev/dji_display", "/dev/vdec0" }; for (int i = 0; i < 3; i++) close(open(dv[i], O_CREAT | O_WRONLY, 0666));
 
+    { struct ifreq q = { .ifr_name = "lo" }; int k = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0); if (k >= 0) { q.ifr_flags = IFF_UP | IFF_RUNNING; if (ioctl(k, SIOCSIFFLAGS, &q)) say("lo: %s", strerror(errno)); close(k); } }      /* programs in here talk to each other through 127.0.0.1 */
+    if (!g2) setenv("KOOKA_SH", "/system/etc/g3/radio/sh", 1);      /* a pretend radio for the Kookaburra mod, see etc/radio/sh */
     char cmdline[1024] = ""; get("/proc/cmdline", cmdline, sizeof cmdline);
     char *tm = strstr(cmdline, "g3.time="); if (tm) { struct timespec ts = { atol(tm + 8), 0 }; clock_settime(CLOCK_REALTIME, &ts); }
     part("/dev/vdb", "/vendor", MS_RDONLY, NULL);

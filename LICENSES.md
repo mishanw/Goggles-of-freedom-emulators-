@@ -5,6 +5,7 @@
 | everything in `source/`, except the lines below | MIT, [LICENSE-MIT.txt](LICENSE-MIT.txt) |
 | `source/src/sdcap.c`, `source/g3install.py` | AGPL-3.0-or-later, [source/LICENSE-AGPL-3.0.txt](source/LICENSE-AGPL-3.0.txt) |
 | `source/signals/ascent-tx`, `ascent-rx`, `source/src/signals/ascent-*.c`, `ar8030_burst_test_data.c` | AGPL-3.0-or-later, with code of the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) by bkleiner (d21180d) |
+| `source/signals/avatar-tree.hevc` | MIT, a clip of our own sample video |
 | `source/signals/signal-hdzero` | [GPL-2.0](source/signals/LICENSE-GPL-2.0.txt), `kp_gen` of [fpvDROID](https://github.com/Auburn/fpvDROID), unchanged; its source is there, at 61d856a |
 | `source/brand-goggles/kestrel-gnd/` | GPL-3.0, [text](source/brand-goggles/kestrel-gnd/LICENSE-GPL-3.0.txt), our addition to [kestrel-gnd](https://github.com/gehee/kestrel-gnd) of fpvOS |
 | `HDZero Goggles/` | our files MIT; inside also [HDZero's goggles program](https://github.com/hd-zero/hdzero-goggle) (MIT) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |

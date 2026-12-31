@@ -13,7 +13,9 @@ One source for every model. The file `MODEL` says which one is built: `g3`, `g2`
 
 **Make the zips:** raise the update number, then `KEEP=1 sh setup.sh; python3 tools/mkpack.py; sh pack.sh g3`. Every version given out gets a new number and is never overwritten.
 
-**State on 31 December 2026:** the zips in the folders are Goggles 3 Update 5, Goggles 2 Update 4 and Goggles N3 Update 3. The first is made from this source, N3 Update 3 from the one just before; Goggles 2 Update 4 is older and has no live video. Tried from the packed zips on Linux: Goggles 3 and N3 start; Goggles 3 Update 5 decodes made-up HDZero, Avatar and Ascent signals and a real analog recording ([SIGNAL-NOTES.md](SIGNAL-NOTES.md)). The Windows zips ran in Windows mode on Linux, not on real Windows.
+**State on 31 December 2026:** the zips in the folders are Goggles 3 Update 6, Goggles 2 Update 4 and Goggles N3 Update 3. The first is made from this source, N3 Update 3 from an older one; Goggles 2 Update 4 is older and has no live video. Tried from the packed zips on Linux: Goggles 3 and N3 start; Goggles 3 decodes made-up HDZero, Avatar and Ascent signals and a real analog recording, and shows Avatar video when Kookaburra is opened from its menu ([SIGNAL-NOTES.md](SIGNAL-NOTES.md)). The Windows zips ran in Windows mode on Linux, not on real Windows.
+
+The pretend video chip: `src/vdec.c` (inside), `videochip.py` (the computer's side, ffmpeg). The pretend radio for Kookaburra: `src/g3radio.c`, `etc/radio/`. What makes it slow: [WHERE-THE-TIME-GOES.md](WHERE-THE-TIME-GOES.md).
 
 Live video: `live.py` (sources on the computer), `livesignal.py` (raw signal), `src/live.c` (the program inside), `livedigital.py` and `signals/` (HDZero, Avatar, Ascent; `src/signals/` makes the programs and test cards).
 

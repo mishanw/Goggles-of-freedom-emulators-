@@ -1,0 +1,12 @@
+#!/system/bin/sh
+# The emulator has no radio. When Kookaburra (github.com/lyrebird-fpv/kookaburra-fpv) starts from the menu, this puts pretend parts in the place of the two that need one,
+# in the copy that the mod has just unpacked into /data/local/tmp. Everything else is the mod's own. The mod offers KOOKA_SH for tests.   SPDX: MIT
+case "$1" in */mod.sh) B=${1%/*}
+  if [ -f "$B/kooka-rx" ] && [ -f "$B/kooka-core" ]; then
+    mv "$B/kooka-core" "$B/kooka-core.real"
+    printf '#!/system/bin/sh\ncase "$1" in wifi-live*) shift; exec /system/bin/g3radio calls "$@";; esac\nexec "%s" "$@"\n' "$B/kooka-core.real" >"$B/kooka-core"
+    printf '#!/system/bin/sh\nexec /system/bin/g3radio rx "$@"\n' >"$B/kooka-rx"; chmod 755 "$B/kooka-core" "$B/kooka-rx"
+    export PATH=$PATH:/system/etc/g3/radio KOOKA_NPI=/system/etc/g3/radio/iwnpi KOOKA_ROOT=/system/etc/g3/radio/root; echo "g3: Kookaburra gets a pretend radio" >/dev/kmsg
+  fi;;
+esac
+exec /system/bin/sh "$@"

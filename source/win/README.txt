@@ -56,12 +56,17 @@ Avatar and Ascent also need ffmpeg:  winget install Gyan.FFmpeg  in a new black 
 Mod builders: your own build of the decoder in the folder "files" is used first, and its speed is shown.
 Close the menu with BACK to see the picture. The first Avatar picture takes one to two minutes.
 What open58, window and screen are: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
+New in Update 6: AVATAR VIDEO FROM THE MOD'S OWN MENU. Put Kookaburra's zip and a Tinkerglass newer than 0.4.0 into "mods",
+and install ffmpeg as above. In the goggles: More, Kookaburra, OK. After two to three minutes a Christmas tree
+moves in slow motion, one to two pictures a second. It is a made-up signal: nothing is received or sent.
+
 Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
 Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 
 
 WHAT IT CAN'T DO
-- There is no radio, Wi-Fi chip or video decoder chip: live video comes from outside.
+- There is no radio and no Wi-Fi chip. Kookaburra gets a pretend radio with a made-up signal.
+  The video chip is pretended too: ffmpeg on this computer does its work.
 - The menu is our own, not DJI's system: the same five buttons, but most settings are only remembered.
 - Everything is several times slower than on real goggles.
 - A mod that works here is NOT proven safe on real goggles.

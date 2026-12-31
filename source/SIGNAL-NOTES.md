@@ -1,6 +1,6 @@
 # Notes: HDZero, Avatar and Ascent signals in the Goggles 3 emulator
 
-Written 31 December 2026, for Update 5. For people who work on a decoder and want to know what this can show them and what it can't.
+Written 31 December 2026, for Update 5, with Avatar from the mod's own menu added for Update 6. For people who work on a decoder and want to know what this can show them and what it can't.
 
 ![The three test signals, decoded in the emulator](three-signals.png)
 
@@ -37,6 +37,24 @@ The real analog recording in the emulator, decoded by Tinkerglass's own Analog m
 
 ![Christmas tree, decoded from a real analog recording in the emulator](real-analog-recording.png)
 
+## Avatar from the mod's own menu (Update 6)
+
+![Kookaburra opened from the menu, looking for the VTX, and showing video](avatar-from-the-menu.png)
+
+`live avatar` above starts only the mod's decoder. Now the whole mod runs: opened from the menu, Kookaburra 0.44 unpacks its programs, starts Tinkerglass's PC Display, says "Looking for your VTX", connects and shows moving video. BACK ends it and it tidies up.
+
+    made-up signal -> pretend kooka-rx -> kooka-core live -> PC Display -> pretend video chip -> ffmpeg on the PC -> screen
+
+| | |
+|---|---|
+| The mod's own | menu entry, start and session scripts, on-screen messages, live decoder, way out |
+| Tinkerglass's own | PC Display, screen handling, buttons |
+| Pretended | the program that gets samples from the radio (`kooka-rx`), the calls to the transmitter over the Wi-Fi chip, the tools `iwnpi` and `ip`, the H.265 chip |
+
+So finding a real transmitter, binding, sending power, range and heat are **not** tested. Kookaburra offers switches for tests (`KOOKA_SH`, `KOOKA_NPI`, `KOOKA_ROOT`); nothing in its package is changed, only the copy it unpacks while it runs. The picture is a clip of an analog drone, turned into a made-up Avatar signal with `kooka-core make`. 100 % of the blocks arrive.
+
+What makes it slow, and ideas: [WHERE-THE-TIME-GOES.md](WHERE-THE-TIME-GOES.md).
+
 ## Speed
 
 How many times slower than real the decoder runs in the emulator, on our test computer (4 processor cores, no hardware help):
@@ -45,7 +63,7 @@ How many times slower than real the decoder runs in the emulator, on our test co
 |---|---|
 | Ascent | about 7 |
 | Analog | 8 (fixed) |
-| Avatar | about 60 to 100 |
+| Avatar | about 40 to 100 |
 | HDZero | about 90 |
 
 **These say nothing about real goggles.** The emulator translates every arm64 instruction, and some are far slower here than others (Kookaburra uses half-precision numbers, which are). Use the figure to compare two builds of the same decoder on the same computer: put your build into the folder `files` and the terminal prints it.
@@ -54,8 +72,8 @@ How many times slower than real the decoder runs in the emulator, on our test co
 
 - **The radio.** Tuning, finding a channel, gain, antennas, heat, dropped samples: none of it is tested.
 - **The radio's own processor.** OpenOFDM and the fpvOS mod normally do much of the work there. Here their code for the main processor does it.
-- **The video chip.** A mistake in how a mod talks to the H.265 chip can't show.
-- **Avatar's way back.** The transmitter needs to hear the goggles. Nothing answers here.
+- **The video chip.** It is pretended since Update 6, after the way PC Display uses it. It forgives mistakes that the real one may not.
+- **Avatar's way back.** The transmitter needs to hear the goggles. Here a pretend one always answers.
 - **Bad signals.** The test signals are clean, apart from a little noise. Real ones fade, drift and overlap.
 
 ## Things that cost us time

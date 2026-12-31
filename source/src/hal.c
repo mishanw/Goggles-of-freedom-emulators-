@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #include "planes.h"
 #include "buttons.h"
+#include "vdec.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -25,13 +26,14 @@ typedef int (*pop_t)(void *, int8_t, void *, void *);
 static plane_t *G; static int g_init, g_lock[PL_N] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 static struct { pop_t fn; void *user, *held; } g_cb[PL_N];
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
-static dev_t_ g_dev[2] = { { 0x67334456, 1 }, { 0x67334456, 2 } }, g_disp = { 0x67334450, 3 };
+static dev_t_ g_dev[3] = { { 0x67334456, 1 }, { 0x67334456, 2 }, { 0x67334456, 3 } }, g_disp = { 0x67334450, 3 };
 
 static void bad(const char *fmt, ...) {
     char b[400], n[64] = "?"; int c = open("/proc/self/comm", O_RDONLY | O_CLOEXEC); if (c >= 0) { ssize_t r = syscall(__NR_read, c, n, 63); if (r > 0) n[r - 1] = 0; close(c); }
     int k = snprintf(b, sizeof b, "<4>g3: HAL MISUSE by %s (pid %d): ", n, (int)getpid()); va_list a; va_start(a, fmt); k += vsnprintf(b + k, sizeof b - (size_t)k - 2, fmt, a); va_end(a); b[k++] = '\n';
     int fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC); if (fd >= 0) { (void)!write(fd, b, (size_t)k); close(fd); }
 }
+void vdec_say(const char *w) { char b[400]; int k = snprintf(b, sizeof b, "<4>g3: video chip: %s\n", w), f = open("/dev/kmsg", O_WRONLY | O_CLOEXEC); if (f >= 0) { (void)!write(f, b, (size_t)k); close(f); } }
 static int map(void) {
     if (G) return 0;
     int fd = open(PL_PATH, O_RDWR | O_CREAT | O_CLOEXEC, 0666); if (fd < 0) return -1;
@@ -46,13 +48,15 @@ API int duss_hal_attach_disp(void) { return 0; }
 API int duss_hal_detach_disp(void) { return 0; }
 API int duss_hal_initialize(void *devs) { if (!devs) { bad("initialize without devices"); return -1; } g_init = 1; return map(); }
 API int duss_hal_device_open(const char *n, void *a, void **out) {
-    (void)a; if (!g_init) { bad("device_open before initialize"); return -1; }
+    if (!g_init) { bad("device_open before initialize"); return -1; }
+    if (!strcmp(n, "/dev/vdec0")) { int r = vdec_open(a); if (!r) *out = &g_dev[2]; return r; }
     int i = !strcmp(n, "/dev/ion0") ? 0 : !strcmp(n, "/dev/dji_display") ? 1 : -1; if (i < 0) { bad("unknown device %s", n); return -1; }
     *out = &g_dev[i]; return 0;
 }
-API int duss_hal_device_start(void *d, void *a) { (void)a; if (!d) { bad("device_start(NULL)"); return -1; } return 0; }
-API int duss_hal_device_stop(void *d) { return d ? 0 : -1; }
-API int duss_hal_device_close(void *d) { if (!d) { bad("device_close(NULL)"); return -1; } return 0; }
+API int duss_hal_device_start(void *d, void *a) { if (!d) { bad("device_start(NULL)"); return -1; } return d == &g_dev[2] ? vdec_start(a) : 0; }
+API int duss_hal_device_stop(void *d) { return d == &g_dev[2] ? vdec_stop() : d ? 0 : -1; }
+API int duss_hal_device_close(void *d) { if (!d) { bad("device_close(NULL)"); return -1; } return d == &g_dev[2] ? vdec_close() : 0; }
+API int g3_vdec_decstrm(void *d, void **q) { if (d != &g_dev[2]) { bad("vdec_decstrm on something that is not the video chip"); return -1; } return vdec_decstrm(q); }
 API int duss_hal_mem_alloc(void *d, void **out, uint32_t len, uint32_t align, uint32_t a, uint32_t b) {
     (void)align; (void)a; (void)b; if (d != &g_dev[0]) { bad("mem_alloc on something that is not ion"); return -1; }
     mem_t *m = calloc(1, sizeof *m); m->magic = 0x67336d65; m->len = (len + 4095u) & ~4095u;

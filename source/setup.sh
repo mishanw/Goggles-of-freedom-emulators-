@@ -25,10 +25,11 @@ for d in dev proc sys tmp vendor data cache blackbox cali; do mkdir -p $R/$d; do
 S="tmp/arm64-v8a/system.img?offset=1048576"; dbg() { debugfs -R "$1" "$S" 2>/dev/null; }     # the partition starts 1 MiB into the image; no mounting
 for f in bin/linker64 bin/sh bin/toybox bin/toolbox lib64/libc.so lib64/libdl.so lib64/libm.so lib64/libc++.so lib64/liblog.so lib64/libselinux.so lib64/libcutils.so lib64/libcrypto.so lib64/libz.so lib64/libpcre2.so lib64/libpackagelistparser.so lib64/libbase.so; do dbg "dump /system/$f $R/system/$f"; [ -s $R/system/$f ] || [ ${f#lib64/libpackage} != "$f" ] || { echo "not found in Google's image: $f"; exit 1; }; done
 find $R/system/lib64 -size 0 -delete; for t in $(cat etc/toybox); do ln -s toybox $R/system/bin/$t; done; for t in getprop getevent; do ln -s toolbox $R/system/bin/$t; done
-cp bin/g3boot $R/sbin/; G=$(cat MODEL); for f in g3init g3shell g3adbd g3panel g3syslog g3play g3live dji_glasses; do cp bin/$f $R/system/bin/; done; cp bin/*.so $R/system/lib64/; chmod 755 $R/system/bin/* $R/sbin/* 2>/dev/null || true
+cp bin/g3boot $R/sbin/; G=$(cat MODEL); for f in g3init g3shell g3adbd g3panel g3syslog g3play g3live g3radio dji_glasses; do cp bin/$f $R/system/bin/; done; cp bin/*.so $R/system/lib64/; chmod 755 $R/system/bin/* $R/sbin/* 2>/dev/null || true
 : > $R/system/lib/modules/order
 for m in virtio_dma_buf drm_shmem_helper virtio-gpu virtio_input; do f=$(find tmp/k/lib/modules -name "$m.ko.zst"); [ -n "$f" ] || continue; cp "$f" $R/system/lib/modules/; echo $m.ko.zst >> $R/system/lib/modules/order; done
 cp etc/init.rc etc/props etc/telemetry.csv $R/system/etc/g3/; cp MODEL $R/system/etc/g3/model
+r=$R/system/etc/g3/radio; mkdir -p $r/root/sys/class/net/wlan0; cp etc/radio/* signals/avatar-tree.hevc $r/; ln -s /system/bin/g3radio $r/ip; ln -s /system/bin/g3radio $r/iwnpi; chmod 755 $r/sh
 if [ $G = g2 ]; then cp etc/init-g2.rc $R/system/etc/g3/init.rc; cp etc/props-g2 $R/system/etc/g3/props; cp bin/g2tools $R/sbin/busybox; rm -f $R/system/bin/runcon; cp bin/g2tools $R/system/bin/runcon; chmod 755 $R/sbin/busybox $R/system/bin/runcon; fi
 if [ $G = n3 ]; then cp etc/props-n3 $R/system/etc/g3/props; fi
 cp $R/system/etc/g3/props $R/system/build.prop

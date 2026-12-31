@@ -64,7 +64,9 @@ Without a file they use a made-up test signal, so you need no drone. With one, `
 
 **Work on a decoder:** put your own build (`open_ofdm_view`, `kooka-core-goggles`, `ascent-rx`) into the folder `files` and start again. It is used before the mod's, and the terminal says how many times slower than real it runs. That number is for comparing builds on the same computer, not for real goggles.
 
-Avatar and Ascent send H.265. Real goggles have a chip for that, these don't: ffmpeg on this computer decodes it and sends the picture back. The first Avatar picture takes one to two minutes. BACK closes the menu in front of the picture.
+With `live avatar` and `live ascent`, ffmpeg on this computer decodes the H.265 and sends the picture back. The first Avatar picture takes one to two minutes. BACK closes the menu in front of the picture.
+
+**Avatar video from the mod's own menu** (new in Update 6): put Kookaburra's zip into `mods`, together with a Tinkerglass newer than 0.4.0, and have ffmpeg on this computer. In the goggles: More, Kookaburra, OK. It looks for a transmitter for two to three minutes, while its made-up signal is being made (only the first time), then a Christmas tree moves in slow motion, one to two pictures a second. Kookaburra's menu script, live decoder, on-screen messages and way out are its own, and so is PC Display. Pretended are the two parts that need a radio: `kooka-rx`, which receives, and the calls to the transmitter over the Wi-Fi chip. `avatar.iqp` in the folder `files` is played in the place of the tree.
 
 What it doesn't test: the mods' radio part, the programs they run on the radio's own processor (OpenOFDM and the fpvOS mod normally decode there; here their code for the main processor does it), finding a channel, and Avatar's calls back to the transmitter. The test signals are made by programs, not recorded; no real recording of these three was tried yet.
 
@@ -93,15 +95,17 @@ A **fail** is worth more than a pass: it is a reason not to install.
 | Screen layers, buttons | stand-in for DJI's library; wrong calls are reported as "HAL MISUSE" |
 | Menu | our own (`src/glasses.c`); item names follow DJI's manual |
 | Battery, fan, temperature log | made-up readings (`tools/made_up_telemetry.py`) |
-| Radio, Wi-Fi chip, video decoder chip, 2D graphics chip, USB | missing |
+| Video chip (H.264, H.265) | stand-in with the calls that Tinkerglass's PC Display uses; ffmpeg on this computer does the decoding (`src/vdec.c`, `videochip.py`) |
+| Radio and Wi-Fi chip | missing. Only for Kookaburra there is a pretend radio and transmitter with a made-up signal (`etc/radio/`, `src/g3radio.c`) |
+| 2D graphics chip, USB | missing |
 
 ## Which mods get how far
 
-Without a radio, a mod can be installed, updated, removed, restarted, opened and closed, and its menus, scripts, logs and error messages can be tried. Tried so far:
+A mod can be installed, updated, removed, restarted, opened and closed, and its menus, scripts, logs and error messages can be tried. Tried so far:
 
 - **Analog, Tinkerglass's settings, Black Hole Recorder:** run. Analog also shows a picture from a recording.
-- **Kookaburra 0.44.0:** installs, survives a restart, and its entry opens. It ends where it needs the Wi-Fi chip. Started by hand with `KOOKA_BRIDGE_ARGS=-N`, its main-radio session gets as far as opening the display and starting the decoder, not to a radio. No picture that way: there is no radio or video decoder chip. `live avatar` shows what its decoder makes of a signal.
-- **PC Display:** needs the video decoder chip, so it does not answer unless started with `-N` (no picture).
+- **Kookaburra 0.44.0:** opens from its menu, says "Looking for your VTX", finds the pretend one and shows moving video in slow motion. BACK ends it. See "Avatar video from the mod's own menu".
+- **PC Display:** shows H.265 pictures sent to it from inside the goggles. Its way over USB can't be tried here.
 
 ## Tests
 

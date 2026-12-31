@@ -52,13 +52,13 @@ class Emu:
         self.boots += 1; self.log = f'{self.w}/console.{self.boots}.log'
         t = self.t = tempfile.mkdtemp(prefix='g3')           # short paths for the sockets
         if WIN: ports = {}
-        for n in 'cqf' if WIN else '':                           # a free port each
+        for n in 'cqfv' if WIN else '':                           # a free port each
             with socket.socket() as k: k.bind(('127.0.0.1', 0)); ports[n] = k.getsockname()[1]
-        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqf'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
+        self.at = {n: ('127.0.0.1', ports[n]) if WIN else f'{t}/{n}' for n in 'cqfv'}; host = lambda n: f'host=127.0.0.1,port={ports[n]}' if WIN else f'path={t}/{n}'
         a = [qemu(), '-M', 'virt', '-cpu', cpu(), '-smp', '4', *(['-accel', 'tcg,thread=single', '-icount', 'shift=0,sleep=off'] if self.slow else ['-accel', 'tcg,thread=multi']), '-m', '2048', '-kernel', f'{self.src}/kernel', '-nodefaults',
              '-append', f'root=/dev/vda ro rootfstype=ext4 init=/sbin/g3boot console=ttyAMA0 loglevel=5 panic=-1 security=selinux selinux=1 enforcing=0 fbcon=map:9 vt.global_cursor_default=0 g3.time={int(time.time())} {self.append}',
              '-serial', f'file:{self.log}', '-device', 'virtio-serial-pci',
-             '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
+             '-chardev', f'socket,id=c,{host("c")},server=on,wait=off', '-device', 'virtconsole,chardev=c', '-chardev', f'socket,id=f,{host("f")},server=on,wait=off', '-device', 'virtserialport,chardev=f,name=files', '-chardev', f'socket,id=v,{host("v")},server=on,wait=off', '-device', 'virtserialport,chardev=v,name=video', '-chardev', f'socket,id=q,{host("q")},server=on,wait=off', '-mon', 'chardev=q,mode=control',
              '-device', 'virtio-gpu-pci,xres=%d,yres=%d' % self.size, '-device', 'virtio-keyboard-pci', *(['-device', 'virtio-tablet-pci'] if self.size[0] * 9 > self.size[1] * 16 else []), '-display', window_kind() + ',show-cursor=on' if self.window else 'none', '-name', f'{NAME} emulator - Update {UPDATE} (the picture takes a few seconds)']
         if self.adb:
             self.adb = 0
@@ -75,6 +75,7 @@ class Emu:
         if self.live: a += ['-drive', f'if=none,id=live,format=raw,file=nbd:127.0.0.1:{self.live},readonly=on', '-device', 'virtio-blk-pci,drive=live,addr=0x11,serial=LIVE']      # live.Live
         self.p = subprocess.Popen(a, stderr=open(f'{self.w}/qemu.err', 'w')); self.t0 = time.time()
         self.c = self._sock('c'); self.q = self._sock('q'); self.f = None; self.qf = self.q.makefile('r'); self.qf.readline(); self.qmp('qmp_capabilities'); self.up = False
+        import videochip; self.chip = videochip.Chip(self._sock('v'))
         return self
     def _sock(self, n):
         for _ in range(600):

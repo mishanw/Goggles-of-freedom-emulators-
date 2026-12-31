@@ -1,1 +1,2 @@
 Files put here are in /tmp/inbox inside the goggles after the next start.
+avatar.iqp in here is played by the pretend radio when you open Kookaburra (Goggles 3), in the place of its own test signal.
