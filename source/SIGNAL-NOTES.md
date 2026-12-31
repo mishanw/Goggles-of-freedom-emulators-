@@ -94,7 +94,7 @@ How many times slower than real the decoder runs in the emulator, on our test co
 ## What is missing
 
 - **The real radio.** The pretend one starts, tunes and has a gain, but reception, antennas, heat and dropped samples are not tested.
-- **Leaving the Analog mod.** It goes back to DJI video through DJI's aircraft list, which our stand-in menu does not have. Pull the battery (`off`, `on`) instead.
+- **Leaving the Analog mod.** It goes back to DJI video through DJI's aircraft list, which our stand-in menu does not have. Type `cut` instead: that pulls the battery and starts again.
 - **The radio's own processor.** OpenOFDM and the fpvOS mod normally do much of the work there. Here their code for the main processor does it.
 - **The video chip.** It is pretended since Update 6, after the way PC Display uses it. It forgives mistakes that the real one may not.
 - **Avatar's way back.** The transmitter needs to hear the goggles. Here a pretend one always answers.
