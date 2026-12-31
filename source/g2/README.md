@@ -2,6 +2,8 @@
 
 A pretend pair of DJI Goggles 2 on a computer. Try a Tinkerglass mod in it before it goes on real goggles. Nothing here touches real goggles, and there is **none of DJI's software** in it.
 
+For optional host decoding, see [native Avatar and Ascent setup](native/README.md). Both G2 and G3 support `live iq avatar 5701` and `live iq ascent 5702` after building the native receivers.
+
 Unofficial. Not made, checked or supported by DJI or by the authors of any mod.
 
 ![Tinkerglass's Goggles 2 version running in the emulator](emulator-overview.png)

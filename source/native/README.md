@@ -15,16 +15,21 @@ The offline Kookaburra build uses one thread to avoid macOS worker stack limits.
 ## Build and verify
 
 Run from source/ on Apple Silicon with clang, Python 3 and FFmpeg.
-The local native/deps folder already contains the pinned sources. For a
-fresh checkout supply paths to the matching Git checkouts as arguments to
-the two build scripts (absolute path for fpvOS).
+For a fresh checkout, use the exact versions below. The Avatar adapter
+extracts selected source ranges, so a different revision may be incompatible.
+The Linux source bundle includes the adapters. Native binaries must be
+built locally. The optional direct helper requires pkg-config and recent
+FFmpeg development headers as described below.
 
-- [fpvOS d21180d](https://github.com/bkleiner/tinkerglass-mod-fpvos/tree/d21180dc1d12a8bd574b7ac15671b378399fcbae) for build.sh
-- [Kookaburra c9c5c51](https://github.com/lyrebird-fpv/kookaburra-fpv/tree/c9c5c5159b4a4b3cd9704863fe80de91da77d97b) for avatar.sh
-
-```
+```sh
+mkdir -p native/deps
+git clone https://github.com/bkleiner/tinkerglass-mod-fpvos.git native/deps/fpvos
+git -C native/deps/fpvos checkout --detach d21180dc1d12a8bd574b7ac15671b378399fcbae
+git clone https://github.com/lyrebird-fpv/kookaburra-fpv.git native/deps/kooka
+git -C native/deps/kooka checkout --detach c9c5c5159b4a4b3cd9704863fe80de91da77d97b
 sh native/build.sh
 sh native/avatar.sh
+sh native/picture.sh
 python3 -I native/bench.py
 python3 -I tests/native_replay.py
 ```
