@@ -1,0 +1,36 @@
+HDZERO GOGGLES EMULATOR, Update @U@
+A pretend HDZero Goggle, Goggle 2 and BoxPro in a window on your computer. No goggles needed, and nothing is sent to real ones.
+
+WHAT IT IS
+The real HDZero goggles program (their public source, version 9.6.0, not changed) runs inside a small pretend computer, with pretend chips around it: screen, dial, buttons, receiver, battery, SD card. You can use the menus, scan, "receive" a picture with a flight display on top, and try your own changes to the goggles' program.
+
+START
+@START@
+The first time it downloads Linux (about 100 MB, from Ubuntu). Later starts take about 10 to 20 seconds.
+The goggles scan by themselves and find a pretend transmitter on channel R1.
+  Up, Down or mouse wheel   turn the dial
+  Enter                     press the dial; hold it to go between menu and picture
+  Space                     right button
+The buttons beside the picture do the same. In the black window, type  help  for more commands, and  off  to switch off.
+Changing the channel to R2 gives no picture. That is right: the pretend transmitter is on R1 (settings.txt).
+
+YOUR OWN PICTURE
+settings.txt says how to show Open58, a capture device, a window or a video instead of the test picture. If the goggles scanned before your picture was there, go to Scan Now in the menu and press the dial to scan again.
+
+YOUR OWN VERSION OF THE GOGGLES PROGRAM
+The folder sd-card is the goggles' SD card. As on real goggles, a file develop.sh on it is run instead of the built-in program. Put your HDZGOGGLE (built for the goggles, as their README says) and this develop.sh there:
+  #!/bin/sh
+  /mnt/extsd/HDZGOGGLE &
+Files that the goggles write to the card come back into the folder when you type  off  (not when you just close the window).
+
+WHAT IT CAN'T DO
+- No radio: the pictures don't come from a real or decoded signal.
+- No recording and no playback. "REC" can show, but nothing is saved.
+- No heat, WiFi, ExpressLRS or firmware update.
+- It is slow: expect 5 to 15 pictures a second.
+- Something that works here can still go wrong on real goggles. If it fails here, don't put it on real ones.
+- Tested on Linux. The Windows version has not been tried on a real Windows PC yet.
+
+THANKS
+HDZero (Divimath) for publishing their goggles' source: https://github.com/hd-zero/hdzero-goggle
+This is a hobby project, not made or checked by HDZero. Licences: see the folder licenses.

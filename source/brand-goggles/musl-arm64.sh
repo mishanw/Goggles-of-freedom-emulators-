@@ -1,0 +1,2 @@
+#!/bin/sh
+exec aarch64-linux-gnu-gcc -nostdinc -isystem $HOME/w/debs/arm64/usr/include/aarch64-linux-musl -isystem /usr/lib/gcc-cross/aarch64-linux-gnu/13/include -isystem $HOME/w/kh64 -nostdlib -static $HOME/w/debs/arm64/usr/lib/aarch64-linux-musl/crt1.o $HOME/w/debs/arm64/usr/lib/aarch64-linux-musl/crti.o "$@" -L$HOME/w/debs/arm64/usr/lib/aarch64-linux-musl -lc -lgcc -lc $HOME/w/debs/arm64/usr/lib/aarch64-linux-musl/crtn.o

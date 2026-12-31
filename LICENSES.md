@@ -6,6 +6,9 @@
 | `source/src/sdcap.c`, `source/g3install.py` | AGPL-3.0-or-later, [source/LICENSE-AGPL-3.0.txt](source/LICENSE-AGPL-3.0.txt) |
 | `source/signals/ascent-tx`, `ascent-rx`, `source/src/signals/ascent-*.c`, `ar8030_burst_test_data.c` | AGPL-3.0-or-later, with code of the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) by bkleiner (d21180d) |
 | `source/signals/signal-hdzero` | [GPL-2.0](source/signals/LICENSE-GPL-2.0.txt), `kp_gen` of [fpvDROID](https://github.com/Auburn/fpvDROID), unchanged; its source is there, at 61d856a |
+| `source/brand-goggles/kestrel-gnd/` | GPL-3.0, [text](source/brand-goggles/kestrel-gnd/LICENSE-GPL-3.0.txt), our addition to [kestrel-gnd](https://github.com/gehee/kestrel-gnd) of fpvOS |
+| `HDZero Goggles/` | our files MIT; inside also [HDZero's goggles program](https://github.com/hd-zero/hdzero-goggle) (MIT) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
+| `Ascent Goggles/` | our files MIT; inside also kestrel-gnd (GPL-3.0, with its source), ar_libre (GPL-2.0 or later) and BusyBox (GPL-2.0); the list is in each zip, folder `licenses` |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
 | `Goggles 3/`, `Goggles 2/`, `Goggles N3/` | the same files, packed; the licences are inside each zip |
 | `Black Hole Tools/` | MIT, except `recorder/` |
@@ -16,6 +19,9 @@ The emulator's setup downloads the Android 9 system image from Google and the ke
 
 ## Thanks to
 
+- HDZero (Divimath) for their open goggles program
+- gehee and the fpvOS makers for kestrel-gnd, fpvOS and ar_libre
+- Walksnail-Open, whose documents our Walksnail notes are based on
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and its documents, and LAP87 for the Goggles 2 proposal
 - toolya (https://toolya.dev) and natartos by grom-labs, on which Tinkerglass is based
 - [OpenOFDM](https://github.com/OpenOFDM/openofdm), also for the .iqp format and how to read the goggles' log

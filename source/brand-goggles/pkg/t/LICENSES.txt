@@ -1,0 +1,6 @@
+Our own files (emulator, source/src): MIT, see MIT.txt. The font in the picture: see FONT.txt.
+Downloaded at the first start, from their makers: Linux 6.8.0-166 (Ubuntu, GPL-2.0), on Windows also QEMU (GPL-2.0) and Python.
+In this package, from others:
+@THEIRS@
+BusyBox 1.36.1-6ubuntu3 (GPL-2.0), unchanged from Ubuntu. Source: https://launchpad.net/ubuntu/+source/busybox/1:1.36.1-6ubuntu3
+musl 1.2.4 (MIT): https://musl.libc.org

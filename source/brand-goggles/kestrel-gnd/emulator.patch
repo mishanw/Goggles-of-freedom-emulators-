@@ -1,0 +1,66 @@
+diff --git a/cmake/ascent.cmake b/cmake/ascent.cmake
+index b0d2be5..d2df604 100644
+--- a/cmake/ascent.cmake
++++ b/cmake/ascent.cmake
+@@ -50,6 +50,12 @@ target_link_libraries(kg_radio PUBLIC kg_hal kg_region "${AR8030_LIB}" dl)
+ add_library(kg_display STATIC display/ar9311_screen.cpp display/screen_id.c)
+ target_include_directories(kg_display PRIVATE "${DRM_UAPI_INCLUDE_DIR}")
+ target_link_libraries(kg_display PUBLIC kg_hal)
++option(KESTREL_EMULATOR "Run in the goggles emulator: its screen, video and keys instead of the chips" OFF)
++if(KESTREL_EMULATOR)
++    add_compile_definitions(KESTREL_EMULATOR)
++    list(REMOVE_ITEM KESTREL_PLATFORM_SRC platform/ascent.cpp)
++    list(APPEND KESTREL_PLATFORM_SRC platform/emulator.cpp)
++endif()
+ add_library(kg_platform STATIC ${KESTREL_PLATFORM_SRC} ${KESTREL_PANEL_SRC} platform/status_led.cpp
+     platform/supply.cpp platform/temperature.cpp platform/pwm_beeper.cpp platform/box_beeper.cpp)
+ target_link_libraries(kg_platform PUBLIC kg_display kg_bsp)
+@@ -77,6 +83,9 @@ target_link_libraries(kestrel-gnd PRIVATE kg_platform kg_radio kg_lvgl_view kg_d
+ # The native ar_libre API is intentionally linked, including optional fast-path
+ # symbols when packaged as a static archive; no SDK runtime interposition needed.
+ target_link_options(kestrel-gnd PRIVATE -Wl,-u,arlink_version)
++if(KESTREL_EMULATOR)
++    target_link_options(kestrel-gnd PRIVATE -Wl,--wrap=ioctl)
++endif()
+ add_dependencies(kestrel-gnd kestrel-hud kestrel-hud-vector)
+ install(TARGETS kestrel-gnd kestrel-hud kestrel-hud-vector RUNTIME DESTINATION bin)
+ if(KESTREL_TESTS)
+diff --git a/platform/ascent_panel.cpp b/platform/ascent_panel.cpp
+index df14952..3794659 100644
+--- a/platform/ascent_panel.cpp
++++ b/platform/ascent_panel.cpp
+@@ -255,7 +255,7 @@ std::vector<PanelEvent> AscentPanel::take() {
+     std::vector<PanelEvent> result;
+     const auto now = now_ms();
+     for (auto event : impl_->events)
+-        if (now - event.stamp_ms <= 250)
++        if (now - event.stamp_ms <= panel_event_ms)
+             result.push_back(event);
+     impl_->events.clear();
+     return result;
+diff --git a/platform/panel_logic.hpp b/platform/panel_logic.hpp
+index c23703f..fbc9bcd 100644
+--- a/platform/panel_logic.hpp
++++ b/platform/panel_logic.hpp
+@@ -19,6 +19,12 @@ struct PanelEvent {
+ // (bsp/ascent_panel.hpp: the SteadyDigital); every other key acts on the press.
+ // Either Back key held 8 s is Screen, once (display/screen_rescue.hpp): the Back
+ // its press or its hold already gave costs nothing on a screen gone black.
++// The emulator is far slower than the goggles: its pauses are no stalls.
++#ifdef KESTREL_EMULATOR
++inline constexpr uint64_t panel_stall_ms = 1500, panel_event_ms = 3000;
++#else
++inline constexpr uint64_t panel_stall_ms = 100, panel_event_ms = 250;
++#endif
+ class PanelDebouncer {
+   public:
+     std::optional<PanelEvent> sample(PanelKey raw, bool valid, uint64_t now) {
+@@ -30,7 +36,7 @@ class PanelDebouncer {
+         // being held: what its own press did (the gallery opened, on the VRX
+         // Pro by the thread that reads the keys) must not end the 8 s.
+         const bool back_on = raw == held_ && (raw == PanelKey::Back || raw == PanelKey::OkBack);
+-        if (have_ && now - last_sample_ > (back_on ? 2000 : 100))
++        if (have_ && now - last_sample_ > (back_on ? 2000 : panel_stall_ms))
+             reset();
+         if (!have_ || raw != pending_) {
+             pending_ = raw;

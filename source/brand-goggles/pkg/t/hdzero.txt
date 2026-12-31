@@ -1,0 +1,3 @@
+The HDZero goggles program and its pictures, version 9.6.0, commit ea1473e, unchanged (MIT, see HDZERO.txt): https://github.com/hd-zero/hdzero-goggle
+  with LVGL and the other parts named there. Allwinner's closed video libraries are NOT in here; our own empty stand-ins take their place.
+libstdc++ and libgcc (GCC 14.2, GPL-3.0 with the runtime library exception): https://gcc.gnu.org
