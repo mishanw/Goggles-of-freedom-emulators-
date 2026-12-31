@@ -94,7 +94,7 @@ def rgb_frames(pipe):
 ANALOG_SIZES = {'4:3': (1440, 1080), '16:9': (1920, 1080), 'inset': (1280, 960)}
 
 
-def direct(live, rx, size):
+def direct(live, rx, kind, size):
     live.child = rx
     try:
         live.check()
@@ -159,7 +159,7 @@ def stream(live, rest):
                 with subprocess.Popen(args, stdin=conn, stdout=subprocess.PIPE) as rx:
                     try:
                         if picture is None:
-                            direct(live, rx, size)
+                            direct(live, rx, kind, size)
                         else:
                             with subprocess.Popen(picture, stdin=rx.stdout, stdout=subprocess.PIPE) as video:
                                 rx.stdout.close()
