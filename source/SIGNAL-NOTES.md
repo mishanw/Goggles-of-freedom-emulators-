@@ -33,6 +33,10 @@ All on Linux, from the finished zips. The three signals below are **made up**. N
 | Real recording of an analog drone, `live signal FILE.cs16`, official Tinkerglass 0.4.0 | clear colour picture with the flight data on it |
 | Windows zip | sets itself up and starts in Windows mode on Linux. **Not tried on real Windows** |
 
+The real analog recording in the emulator, decoded by Tinkerglass's own Analog mod (Air75 drone, recorded with a USB adapter):
+
+![Christmas tree, decoded from a real analog recording in the emulator](real-analog-recording.png)
+
 ## Speed
 
 How many times slower than real the decoder runs in the emulator, on our test computer (4 processor cores, no hardware help):
