@@ -13,9 +13,9 @@ One source for every model. The file `MODEL` says which one is built: `g3`, `g2`
 
 **Make the zips:** raise the update number, then `KEEP=1 sh setup.sh; python3 tools/mkpack.py; sh pack.sh g3`. Every version given out gets a new number and is never overwritten.
 
-**State on 30 December 2026:** the zips in the folders are Goggles 3 Update 4, Goggles 2 Update 4 and Goggles N3 Update 3. The first and last are made from this source; Goggles 2 Update 4 is older and has no live video. Tried from the packed zips on Linux: Goggles 3 and N3 start and show live video from Open58 with a made-up signal; on Goggles 3, Tinkerglass 0.4.0 installs and starts. The Windows zips ran in Windows mode on Linux, not on real Windows.
+**State on 31 December 2026:** the zips in the folders are Goggles 3 Update 5, Goggles 2 Update 4 and Goggles N3 Update 3. The first is made from this source, N3 Update 3 from the one just before; Goggles 2 Update 4 is older and has no live video. Tried from the packed zips on Linux: Goggles 3 and N3 start; Goggles 3 Update 5 decodes made-up HDZero, Avatar and Ascent signals and a real analog recording ([SIGNAL-NOTES.md](SIGNAL-NOTES.md)). The Windows zips ran in Windows mode on Linux, not on real Windows.
 
-Live video: `live.py` (sources on the computer), `livesignal.py` (raw signal), `src/live.c` (the program inside).
+Live video: `live.py` (sources on the computer), `livesignal.py` (raw signal), `src/live.c` (the program inside), `livedigital.py` and `signals/` (HDZero, Avatar, Ascent; `src/signals/` makes the programs and test cards).
 
 `tests/start.py` reads the status text of newer Tinkerglass versions. With 0.4.0, which answers in JSON, it prints `healthy=False attempts=?` although the start was fine.
 

@@ -47,13 +47,21 @@ of the title of that app's window. Or  live screen  for the whole screen,  live 
 Decoded in the goggles instead of the PC:  live signal 5732  records about a second of raw analog signal
 (close Open58 first), and the goggles' own Analog mod decodes it, 8 times slower than real. It needs
 Tinkerglass's zip in "mods". The first time it fetches numpy (about 15 MB).  live signal FILE.cs16  plays a recording.
-What this is: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
+HDZero, Avatar and Ascent signals (new in Update 5), decoded in the goggles by the mods' own code, in slow motion:
+   live hdzero   needs the zip of the mod OpenOFDM in "mods", and a Tinkerglass newer than 0.4.0 that runs it
+   live avatar   needs the zip of the mod Kookaburra in "mods", or its program kooka-core-goggles in "files"
+   live ascent   needs nothing more
+Each uses a made-up test signal, so no drone is needed.  live hdzero FILE.cs16  (or avatar, ascent) plays a recording.
+Avatar and Ascent also need ffmpeg:  winget install Gyan.FFmpeg  in a new black window, then start again.
+Mod builders: your own build of the decoder in the folder "files" is used first, and its speed is shown.
+Close the menu with BACK to see the picture. The first Avatar picture takes one to two minutes.
+What open58, window and screen are: the PC receives and decodes, the goggles only show the finished picture. A mod is not tested by it.
 Of HDZero, the flight data that Open58 draws on top is missing;  live window Open58  should bring it (not tried).
 Tried with made-up signals only: analog 18, HDZero 11 pictures a second. Not yet tried on real Windows.
 
 
 WHAT IT CAN'T DO
-- There is no radio, Wi-Fi chip or video decoder chip: live video comes from outside, already decoded.
+- There is no radio, Wi-Fi chip or video decoder chip: live video comes from outside.
 - The menu is our own, not DJI's system: the same five buttons, but most settings are only remembered.
 - Everything is several times slower than on real goggles.
 - A mod that works here is NOT proven safe on real goggles.
@@ -69,7 +77,8 @@ IN THE BLACK WINDOW you can type
 
 
 WHOSE IS WHAT
-Our own files: MIT licence, except emulator\g3install.py: AGPL-3.0-or-later (it follows Tinkerglass's installer).
+Our own files: MIT licence, except emulator\g3install.py: AGPL-3.0-or-later (it follows Tinkerglass's installer),
+and the signal programs, see emulator\signals\README.txt (GPL-2.0 and AGPL-3.0-or-later).
 The sources of the programs inside the disks are in the folder "source".
 Downloaded from their makers, not in this zip: QEMU (GPL-2.0), Python, Android 9 system image from Google
 (https://developer.android.com/studio/terms), Ubuntu's kernel (GPL-2.0,

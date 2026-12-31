@@ -4,6 +4,8 @@
 |---|---|
 | everything in `source/`, except the lines below | MIT, [LICENSE-MIT.txt](LICENSE-MIT.txt) |
 | `source/src/sdcap.c`, `source/g3install.py` | AGPL-3.0-or-later, [source/LICENSE-AGPL-3.0.txt](source/LICENSE-AGPL-3.0.txt) |
+| `source/signals/ascent-tx`, `ascent-rx`, `source/src/signals/ascent-*.c`, `ar8030_burst_test_data.c` | AGPL-3.0-or-later, with code of the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) by bkleiner (d21180d) |
+| `source/signals/signal-hdzero` | [GPL-2.0](source/signals/LICENSE-GPL-2.0.txt), `kp_gen` of [fpvDROID](https://github.com/Auburn/fpvDROID), unchanged; its source is there, at 61d856a |
 | `source/src/font.h` | drawn from DejaVu Sans, [source/FONT-LICENSE.txt](source/FONT-LICENSE.txt) |
 | `Goggles 3/`, `Goggles 2/`, `Goggles N3/` | the same files, packed; the licences are inside each zip |
 | `Black Hole Tools/` | MIT, except `recorder/` |
@@ -19,6 +21,7 @@ The emulator's setup downloads the Android 9 system image from Google and the ke
 - [OpenOFDM](https://github.com/OpenOFDM/openofdm), also for the .iqp format and how to read the goggles' log
 - Naco (nacofpv) for facts about Goggles 2
 - the Analog mod, fpvOS, OpenDJI and Open58
+- [Kookaburra](https://github.com/lyrebird-fpv/kookaburra-fpv), the [fpvOS mod](https://github.com/bkleiner/tinkerglass-mod-fpvos) and [fpvDROID](https://github.com/Auburn/fpvDROID), whose decoders and test signals the emulator uses
 - MH1412 and RUB-SysSec, whose public recordings were used for checking (not included)
 
 Written with the help of Claude and ChatGPT.

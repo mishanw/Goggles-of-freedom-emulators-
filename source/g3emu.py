@@ -31,7 +31,7 @@ def window_kind():
 class Emu:
     # slow=True: time inside runs as slowly as the pretend processor, so that video programs keep up (their picture is then right, but in slow motion)
     def __init__(self, work, disks=DISKS, inbox=None, window=False, append='', slow=False, size=None, adb=False):
-        self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None
+        self.one, self.two = threading.RLock(), threading.RLock(); self.w, self.src, self.inbox, self.window, self.append, self.slow, self.p, self.adb = work, disks, inbox, window, append, slow, None, adb; self.card = self.live = None
         self.size = size or ((1600, 720) if window else (1920, 1080))       # wider than 16:9: room for the buttons to click and the key list
         os.makedirs(work, exist_ok=True)
         for d in ('system', 'vendor', 'data', 'cache', 'blackbox'):
@@ -99,12 +99,13 @@ class Emu:
             if 'BRICK' in self.console(): raise RuntimeError('BRICK: ' + [l for l in self.console().splitlines() if 'BRICK' in l][0])
         raise RuntimeError('no answer from the emulator; console:\n' + self.console()[-3000:])
     def sh(self, cmd, limit=60, check=False):
-        if not self.up: self.ready()
-        self.c.settimeout(limit + 20); self.c.sendall(f'{limit} {cmd}\n'.encode()); b = b''
-        while not re.search(rb'\x01(\d+)\n$', b):
-            d = self.c.recv(65536)
-            if not d: raise RuntimeError('the cable went dead')
-            b += d
+        with self.one:                                      # the keyboard and a live source may both ask
+            if not self.up: self.ready()
+            self.c.settimeout(limit + 20); self.c.sendall(f'{limit} {cmd}\n'.encode()); b = b''
+            while not re.search(rb'\x01(\d+)\n$', b[-20:]):
+                d = self.c.recv(65536)
+                if not d: raise RuntimeError('the cable went dead')
+                b += d
         m = re.search(rb'\x01(\d+)\n$', b); out, rc = b[:m.start()].decode('utf-8', 'replace'), int(m[1])
         if check and rc: raise RuntimeError(f'{cmd}: exit {rc}\n{out}')
         return (rc, out) if not check else out
@@ -162,6 +163,10 @@ class Emu:
         r = bytes(self.buf[:n]); del self.buf[:n]; return r
     def _end(self): self._put(b'CLSE', self.n, self.far)
     def push(self, src, dst):
+        with self.two: return self._push(src, dst)
+    def pull(self, src, dst):
+        with self.two: return self._pull(src, dst)
+    def _push(self, src, dst):
         """a file into the running goggles"""
         if dst.endswith('/') or self.sh(f'[ -d {shlex.quote(dst)} ]')[0] == 0: dst = dst.rstrip('/') + '/' + os.path.basename(src)
         with open(src, 'rb') as f:
@@ -170,7 +175,7 @@ class Emu:
         self._say(d + b'DONE' + struct.pack('<I', int(os.path.getmtime(src)))); k, n = struct.unpack('<4sI', self._hear(8)); m = self._hear(n) if k == b'FAIL' else b''; self._end()
         if k != b'OKAY': raise RuntimeError(m.decode(errors='replace'))
         return dst
-    def pull(self, src, dst):
+    def _pull(self, src, dst):
         if os.path.isdir(dst): dst = os.path.join(dst, src.rsplit('/', 1)[-1])
         self._files(); p = src.encode(); self._say(b'RECV' + struct.pack('<I', len(p)) + p); out = None
         while True:
@@ -214,6 +219,8 @@ HELP = '''  tap                      a tap on the touchpad, or OK
   shot picture.png         saves the picture
   live open58              shows the picture of Open58 in the goggles; also: live window NAME, live screen,
                            live camera NAME, live file PATH, live signal, live off; live alone tells how it goes
+  live hdzero              a raw digital signal, decoded in the goggles by the mod; also: live avatar, live ascent,
+                           and each with a recording: live hdzero FILE.cs16
   cut                      pulls the battery and puts it back
   off                      switches off
   anything else            is a shell command inside the goggles'''.replace(' (Goggles 2)', '' if MODEL == 'g2' else ' (Goggles 2 only)')
@@ -241,7 +248,7 @@ def main():
             try: install(o.work, zips, o.only.split(',') if o.only else None); open(seen, 'w').write(now)
             except g3install.Bad as x: print('\nNOT INSTALLED:', x, '\n')
     e = Emu(o.work, window=not o.no_window, size=(2400, 1080) if o.big else None, append=f'g3.fw={fw}' if fw else '', slow=o.slow, adb=o.adb); print('Starting the goggles. Mods need about a minute more.' if zips else 'Starting the goggles.')
-    import live; L = live.Live(e)
+    import live; L = live.Live(e); e.mods = o.mods
     if not o.inbox and o.files and os.path.isdir(o.files) and any(f != 'put-files-here.txt' for f in os.listdir(o.files)): o.inbox = o.files; print('Your files are in /tmp/inbox inside the goggles.')
     if o.inbox: e.set_inbox(o.inbox)
     e.on().ready(1200 if o.slow else 240); print('Ready. In the window: click the buttons, or arrows, Enter = OK, Esc = BACK. Here: shell commands, or help')
@@ -271,7 +278,7 @@ def main():
                     elif c == 'shot': print(e.shot(os.path.abspath(l[5:].strip())))
                     else: v = [x.strip('"') for x in shlex.split(l, posix=not WIN)]; print(getattr(e, c)(v[1], v[2]))
                 except (KeyError, IndexError, ValueError, OSError, RuntimeError) as x: print('That did not work:', x, '\n' + HELP if isinstance(x, (KeyError, IndexError, ValueError)) else '')
-            elif c == 'live' and len(w) == 1: print(f'live = {L.what or "off"}' + ('' if not L.what or L.what.startswith('signal') else f', {L.rate():.0f} pictures a second'))
+            elif c == 'live' and len(w) == 1: print(f'live = {L.what or "off"}' + ('' if not L.what or L.what.startswith(('signal', 'hdzero')) else f', {L.rate():.0f} pictures a second'))
             elif c == 'live': L.start(l[5:])
             elif l == 'cut': on[0] = False; e.power_cut(); e.on().ready(); on[0] = True; threading.Thread(target=watch, daemon=True).start(); print('on again')
             elif l == 'off': break

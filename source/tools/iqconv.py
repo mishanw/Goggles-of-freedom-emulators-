@@ -1,6 +1,8 @@
 """Turns a recording from the TP-Link adapter (Open58: name.cs16 + name.json) into what the tests here can use.
   iqconv.py analog REC.cs16 OUT.iqp [seconds]   the Analog mod's own recording format (15.36 MS/s, one phase byte a sample): analog_view -r OUT.iqp
   iqconv.py side   REC.cs16 OUT.csv [step ms]   signal strength over time, busy share, centre and width, as tgbb-0.2 rows. No picture needed, works for any system
+  iqconv.py avatar REC.cs16 OUT.iqp [seconds]   as Kookaburra's radio program gives it (27 MS/s, 6+6 bits, 0.501 MHz beside the middle)
+  iqconv.py ascent REC.cs16 OUT.fiq [seconds]   as the fpvOS mod's radio program gives it (1 ms pieces at 15.36 MS/s, -0.480 MHz beside the middle), for ascent-rx
 Needs numpy. The levels are relative (dBFS as the adapter gave them), not dBm."""
 import json, struct, sys, uuid
 import numpy as np
@@ -29,6 +31,35 @@ def analog(src, out, seconds=None):
             while len(p) >= N: fp.write(struct.pack('<IHBBHHI', 0x31505149, seq & 65535, 1, 5, N, pk, 0) + p[:N].tobytes()); seq += 1; p = p[N:]
             left = p
     print(f'{seq * N / FS:.2f} s written to {out}')
+def resample(src, fout, place, seconds=None):
+    """the channel at another rate, its middle at place Hz: overlapping blocks, as above"""
+    import math; fs, _, shift = meta(src); g_ = math.gcd(int(fs), int(fout)); up, down = int(fout) // g_, int(fs) // g_; k = max(1, 200000 // down); O = down * max(1, k // 16); B = down * k; M = up * k; hop = B - 2 * O; f = np.fft.fftfreq(B, 1 / fs)
+    half = min(fout, fs) / 2; g = np.clip((half - np.abs(f)) / (.04 * half), 0, 1).astype(np.float32); m2 = min(M, B) // 2; idx = np.r_[np.arange(m2), np.arange(-m2, 0)]; a = np.memmap(src, '<i2', 'r'); a = a[:len(a) // 2 * 2].reshape(-1, 2); a = a[:int(seconds * fs)] if seconds else a; cut = O // down * up
+    for i in range(0, len(a) - hop, hop):
+        n = np.arange(i - O, i - O + B); x = np.zeros(B, np.complex64); lo, hi = max(0, i - O), min(len(a), i - O + B); x[lo - i + O:hi - i + O] = a[lo:hi].astype(np.float32) @ np.array([1, 1j], np.complex64)
+        X = np.fft.fft(x * np.exp(2j * np.pi * np.mod((place - shift) / fs * n, 1))) * g; Y = np.zeros(M, np.complex128); Y[idx] = X[idx]; yield np.fft.ifft(Y)[cut:M - cut] * (M / B)
+def pieces(it, n):
+    left = np.empty(0, np.complex128)
+    for y in it:
+        left = np.concatenate([left, y])
+        while len(left) >= n: yield left[:n]; left = left[n:]
+def loudness(src): a = np.memmap(src, '<i2', 'r')[:8000000].astype(np.float32); return max(1., float(np.sqrt((a * a).mean() * 2)))
+def avatar(src, out, seconds=None):
+    N = 21824; gain = 260 / loudness(src); seq = 0
+    with open(out, 'wb') as fp:
+        for y in pieces(resample(src, 27e6, 501e3, seconds), N):
+            y = y * gain; v = np.stack([y.real, y.imag], 1); pk = float(np.abs(v).max()); sh = 1
+            while 32 * (1 << sh) < pk and sh < 10: sh += 1
+            q = (np.clip(np.floor(v / (1 << sh)), -32, 31).astype(np.int64) & 63).reshape(-1, 4); w = q[:, 0] | q[:, 1] << 6 | q[:, 2] << 12 | q[:, 3] << 18
+            fp.write(struct.pack('<IHBBHHI', 0x31505149, seq & 65535, 9, sh, N, min(65535, int(pk)), 0) + np.stack([w & 255, w >> 8 & 255, w >> 16], 1).astype(np.uint8).tobytes()); seq += 1
+    print(f'{seq * N / 27e6:.2f} s written to {out}')
+def ascent(src, out, seconds=None):
+    N = 15360; gain = 400 / loudness(src); k = 0
+    with open(out, 'wb') as fp:
+        for y in pieces(resample(src, FS, -480062.5, seconds), N):
+            k += 1; t = (k * 122880 + 12345) % (1024 * 122880); b = np.clip(np.rint(np.stack([y.real, y.imag], 1) * gain), -32768, 32767).astype('<i2').tobytes()       # the radio's clock: which ms, and 122880 parts of it
+            fp.write((struct.pack('<8I', k, 0x31514946, k, (t // 122880) << 20 | t % 122880, 0, 0, 0, len(b)).ljust(64, b'\0') + b).ljust(65532, b'\0') + struct.pack('<I', k))
+    print(f'{k} ms written to {out}')
 def side(src, out, step=20):
     fs, centre, shift = meta(src); n = int(fs * step / 1000); win = 1024; w = np.hanning(win); rows = []; avg = np.zeros(win); lv = []
     for i, x in blocks(src, n):
@@ -49,5 +80,5 @@ def side(src, out, step=20):
     print(f'{len(p)} steps of {step} ms, {(f[1] - f[0]) / 1e6:.1f} MHz wide around {(centre + f.mean()) / 1e6:.1f} MHz, floor {d(floor):.1f}, top {d(top):.1f} dBFS, {"comes in bursts" if bursty else "steady"}')
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) < 3 or a[0] not in ('analog', 'side'): sys.exit(__doc__)
-    (analog if a[0] == 'analog' else side)(a[1], a[2], *map(float, a[3:4]))
+    if len(a) < 3 or a[0] not in ('analog', 'side', 'avatar', 'ascent'): sys.exit(__doc__)
+    globals()[a[0]](a[1], a[2], *map(float, a[3:4]))

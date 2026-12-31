@@ -52,6 +52,22 @@ While the goggles run, type the same after the word `live`: `live window OBS`, `
 
 **Decoded in the goggles** (Goggles 3): `live signal 5732` records about a second of raw signal from the adapter with Open58's `kp_live`, and the goggles' own Analog mod decodes it, about 8 times slower than real time because the pretend processor is slow. Then the next second is recorded. `live signal FILE.cs16` plays a recording. It needs Tinkerglass's zip in `mods`, numpy, and Open58 closed, because only one program can have the adapter.
 
+**HDZero, Avatar and Ascent signals, decoded in the goggles** (Goggles 3, new in Update 5). A raw digital signal goes in where the radio's samples would, and the mod's own program has to make a picture of it:
+
+| Type | Decoded by | Recordings it takes |
+|---|---|---|
+| `live hdzero` | OpenOFDM's zip in `mods`; needs a running Tinkerglass that takes it (newer than 0.4.0) | `.cs16`, OpenOFDM's `.iqp` |
+| `live avatar` | Kookaburra's zip in `mods`, or your own `kooka-core...` in `files` | Kookaburra's `.iqp`, `.cs16` |
+| `live ascent` | the fpvOS mod's receiver code, included as `signals/ascent-rx` | `.fiq` (the radio's 1 ms pieces), `.cs16` |
+
+Without a file they use a made-up test signal, so you need no drone. With one, `live hdzero FILE.cs16` plays its first half second over and over. A `.cs16` is a recording from Open58 or fpvDROID (its `.json` beside it says the frequency).
+
+**Work on a decoder:** put your own build (`open_ofdm_view`, `kooka-core-goggles`, `ascent-rx`) into the folder `files` and start again. It is used before the mod's, and the terminal says how many times slower than real it runs. That number is for comparing builds on the same computer, not for real goggles.
+
+Avatar and Ascent send H.265. Real goggles have a chip for that, these don't: ffmpeg on this computer decodes it and sends the picture back. The first Avatar picture takes one to two minutes. BACK closes the menu in front of the picture.
+
+What it doesn't test: the mods' radio part, the programs they run on the radio's own processor (OpenOFDM and the fpvOS mod normally decode there; here their code for the main processor does it), finding a channel, and Avatar's calls back to the transmitter. The test signals are made by programs, not recorded; no real recording of these three was tried yet.
+
 **What this is, honestly:** with `open58`, `window`, `screen` and `camera` the computer receives and decodes, and the goggles only show the finished picture, close to real time. A mod in the goggles is not tested by that. Of HDZero, only the picture comes over, not the flight data that Open58 draws on top; `live window Open58` should bring that too (not tried). With `live signal`, a real recording of an analog drone was decoded by the Analog mod in the goggles. Tried with made-up signals: analog 18, HDZero 11, a video file 25 to 29 pictures a second. Not yet tried on real Windows or with a real adapter plugged in. The emulator only receives.
 
 ## What a pass means
@@ -84,7 +100,7 @@ A **fail** is worth more than a pass: it is a reason not to install.
 Without a radio, a mod can be installed, updated, removed, restarted, opened and closed, and its menus, scripts, logs and error messages can be tried. Tried so far:
 
 - **Analog, Tinkerglass's settings, Black Hole Recorder:** run. Analog also shows a picture from a recording.
-- **Kookaburra 0.44.0:** installs, survives a restart, and its entry opens. It ends where it needs the Wi-Fi chip. Started by hand with `KOOKA_BRIDGE_ARGS=-N`, its main-radio session gets as far as opening the display and starting the decoder, not to a radio. No picture from it: there is no radio or video decoder chip, and its decoder is far too slow here.
+- **Kookaburra 0.44.0:** installs, survives a restart, and its entry opens. It ends where it needs the Wi-Fi chip. Started by hand with `KOOKA_BRIDGE_ARGS=-N`, its main-radio session gets as far as opening the display and starting the decoder, not to a radio. No picture that way: there is no radio or video decoder chip. `live avatar` shows what its decoder makes of a signal.
 - **PC Display:** needs the video decoder chip, so it does not answer unless started with `-N` (no picture).
 
 ## Tests
@@ -103,6 +119,7 @@ Without a radio, a mod can be installed, updated, removed, restarted, opened and
 
 ## Licences
 
-- Everything here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
+- `signals/` has its own list (`signals/README.txt`): `signal-hdzero` is GPL-2.0, `ascent-tx` and `ascent-rx` are AGPL-3.0-or-later, and so are `src/signals/ascent-*.c` and `ar8030_burst_test_data.c`.
+- Everything else here is MIT (`LICENSE-MIT.txt`), except `src/sdcap.c` (builds on [OpenOFDM](https://github.com/OpenOFDM/openofdm)) and `g3install.py` (follows Tinkerglass's installer), both AGPL-3.0-or-later. `bin/` is `src/` compiled with the Android NDK (`build.sh`). `src/font.h` is drawn from DejaVu Sans (`FONT-LICENSE.txt`).
 - Not in this package, `setup.sh` gets them from their makers: the Android 9 system image from Google, under [its terms](https://developer.android.com/studio/terms), and Ubuntu's kernel 6.8 (GPL-2.0, [source](https://launchpad.net/ubuntu/+source/linux/6.8.0-166.166)).
 - [Tinkerglass](https://github.com/tinkerglass-org/tinkerglass) and the mods in the picture belong to their authors and are not included.

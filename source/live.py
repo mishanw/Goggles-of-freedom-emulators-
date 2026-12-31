@@ -164,11 +164,12 @@ def x11(live, name):
     video(live, a, f'Live from this computer: {name or "the screen"}')
 
 # ---- everything ffmpeg can open ----
-def video(live, args, what):
+def video(live, args, what, feed=None):
     ff = shutil.which('ffmpeg') or next((p for p in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ffmpeg.exe'),) if os.path.isfile(p)), None)
     if not ff: raise Trouble('This needs ffmpeg. ' + ('In a new black window:  winget install Gyan.FFmpeg   then start the emulator again.' if WINDOWS else 'sudo apt install ffmpeg'))
-    W, H = 1280, 720; f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30'
-    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-nostdin', *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    W, H = 1280, 720; f = f'scale=w={W}:h={H}:force_original_aspect_ratio=decrease,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2' + ('' if feed else ',fps=30')
+    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', *([] if feed else ['-nostdin']), *args, '-an', '-vf', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE if feed else subprocess.DEVNULL)
+    if feed: threading.Thread(target=feed, args=(p,), daemon=True).start()
     err = []; threading.Thread(target=lambda: err.extend(p.stderr.read().decode(errors='replace').splitlines()[-3:]), daemon=True).start(); live.child = p; live.text(what); n = W * H * 3; any_ = False
     try:
         while True:
@@ -196,8 +197,9 @@ def file(live, path):
     video(live, ['-re', '-stream_loop', '-1', '-i', path], 'A video file, not live: ' + os.path.basename(path)[:80])
 def signal(live, rest):
     import livesignal; livesignal.run(live, rest)
+def digital(name): return lambda live, rest: getattr(__import__('livedigital'), name)(live, rest)
 
-SOURCES = {'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal}
+SOURCES = {'open58': lambda l, r: open58(l), 'window': grab, 'screen': lambda l, r: grab(l, None), 'camera': camera, 'file': file, 'signal': signal, **{n: digital(n) for n in ('hdzero', 'avatar', 'ascent')}}
 class Live:
     """One source at a time. The goggles see a pretend disk (served to QEMU as NBD, on this computer only): reading its beginning waits for the next message, and they
     read it again when they are done with the one before. So a picture never waits in a queue; the newest one goes out."""
@@ -271,7 +273,7 @@ class Live:
         """open58 | window NAME | ... | off"""
         name, _, rest = line.strip().partition(' '); name = name.lower(); rest = rest.strip(); self.stop()
         if name in ('', 'off', 'no'): self.what = ''; return
-        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, signal, off'); return
+        if name not in SOURCES: self.tell(f'"{name}" is not a source. There is: open58, window NAME, screen, camera NAME, file PATH, signal, hdzero, avatar, ascent, off'); return
         if name in ('window', 'file') and not rest: self.tell(f'live {name} needs a name after it.'); return
         self.what = line.strip(); self.said = None
         def run():

@@ -11,6 +11,9 @@ slow = no
 #   camera NAME     a capture device by its name (needs ffmpeg)
 #   signal 5732     raw analog signal on 5732 MHz, decoded by the goggles' own Analog mod, in slow motion
 #   signal FILE     the same from a recording of Open58 (name.cs16)
+#   hdzero          a raw HDZero signal (made up, or  hdzero FILE.cs16), decoded in the goggles by the mod OpenOFDM
+#   avatar          the same for Avatar, by the mod Kookaburra
+#   ascent          the same for Ascent, by the fpvOS mod's receiver code
 #   off             none
 # While the goggles run, type the same after the word live, for example:  live window OBS
 live = open58
