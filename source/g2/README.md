@@ -1,5 +1,12 @@
 # Goggles 2 emulator, Update @U@
 
+**New in Update 8:**
+
+- **Radio, stopping:** a program that cancels a USB read of more than 16 KB no longer crashes the pretend goggles' kernel. Found and fixed by Naco. The crash only happens on a Mac in the fast mode. We checked on Linux that the wrong step is gone; Naco ran the fix on a Mac inside Update 7.
+- **Radio, lost samples:** when the emulator is held up for a moment, for example by drawing its window, the radio now catches up by as much as a quarter of a second. Before, anything over 36 ms was lost (Naco saw 55 instead of 60 fields a second on a Mac). The short gaps themselves are still there.
+- **adb** stays on port 5555 after a quick restart (Mac and Linux).
+- **Flight data and camera** from [tgemu](https://github.com/tinkerglass-org/tgemu), by Mike: `native/FLIGHT.md`. Needs extra programs, not for Windows in full.
+
 A pretend pair of DJI Goggles 2 on a computer. Try a Tinkerglass mod in it before it goes on real goggles. Nothing here touches real goggles, and there is **none of DJI's software** in it.
 
 For optional host decoding, see [native Avatar and Ascent setup](native/README.md). Both G2 and G3 support `live iq avatar 5701` and `live iq ascent 5702` after building the native receivers.

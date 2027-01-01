@@ -64,6 +64,8 @@ A recording for every start: put it into "files" as radio-5732.bin; the number i
 A start takes one to two minutes here instead of 32 seconds, and the picture is slower than real time.
 The two radio programs that Naco uploads are not run: the radio has its own. Mistakes in them, and wrong radio
 images, can't show here.
+New in Update 8: stopping a mod that reads more than 16 KB at a time no longer crashes a Mac in fast mode (found and
+fixed by Naco), and the radio loses fewer samples when the emulator is held up for a moment.
 
 
 LIVE VIDEO

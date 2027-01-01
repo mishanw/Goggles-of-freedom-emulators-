@@ -38,6 +38,12 @@ New zips are installed at the next start. The mods are there about a minute afte
 
 For the tests below: `python3 g3install.py FILES/full ZIP...` makes the install files, then `python3 tests/start.py good FILES` installs them, restarts twice and holds BACK at power-on.
 
+**New in Update 10 (Goggles 3):**
+
+- **Radio, stopping:** a program that cancels a USB read of more than 16 KB no longer crashes the pretend goggles' kernel. Found and fixed by Naco. The crash only happens on a Mac in the fast mode. We checked on Linux that the wrong step is gone; not tried on a Mac.
+- **adb** stays on port 5555 after a quick restart (Mac and Linux).
+- **Flight data and camera** from [tgemu](https://github.com/tinkerglass-org/tgemu), by Mike: `native/FLIGHT.md`. Needs extra programs, not for Windows in full.
+
 **New in Update 9 (Goggles 3; there was no public Update 8):**
 
 - **Themes** starts and recolours the pretend menu. Before, it could not start, and that kept the other mods from starting too.

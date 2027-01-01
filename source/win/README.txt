@@ -74,6 +74,9 @@ because DJI's own programs are not in here: a mod that fits here can still be to
 or a picture never comes, try "memory = 2048" in settings.txt. The menu stays on when Tinkerglass itself is killed.
 The newest Analog mod (0.9) works too.
 
+New in Update 10: a mod that cancels large USB reads no longer crashes a Mac in fast mode (found by Naco). adb keeps its port
+after a quick restart on Mac and Linux.
+
 
 WHAT IT CAN'T DO
 - The radio is pretended: it always starts, never gets hot and hears a clean signal. There is no Wi-Fi chip.
