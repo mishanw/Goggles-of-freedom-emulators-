@@ -143,7 +143,7 @@ static int load(const char *f, char *why, size_t wn) {          /* Naco's record
     int h = open(f, O_RDONLY | O_CLOEXEC); struct stat s; if (h < 0 || fstat(h, &s)) { snprintf(why, wn, "%s: %s", f, strerror(errno)); if (h >= 0) close(h); return -1; }
     const uint8_t *p = s.st_size ? mmap(0, (size_t)s.st_size, PROT_READ, MAP_PRIVATE, h, 0) : MAP_FAILED; close(h); if (p == MAP_FAILED) { snprintf(why, wn, "%s: empty", f); return -1; }
     size_t *at = NULL, k = 0, o = 0; uint32_t q[4], first = 0; while (o + 16 <= (size_t)s.st_size) { memcpy(q, p + o, 16); if (!first) first = q[0]; if (q[0] == MAGIC4) q[2] = q[1]; if (q[0] != first || (q[0] != MAGIC && q[0] != MAGIC4) || !q[2] || q[2] > (size_t)s.st_size - o - 16) break; if (!(k & 1023)) at = realloc(at, (k + 1025) * sizeof *at); at[k++] = o; o += 16 + q[2]; }
-    if (!k) { munmap((void *)(uintptr_t)p, (size_t)s.st_size); snprintf(why, wn, "%s: not a recording in Naco's format (it starts with FMG2)", f); return -1; }
+    if (!k) { munmap((void *)(uintptr_t)p, (size_t)s.st_size); snprintf(why, wn, "%s: not a recording in Naco's format (it starts with FMG2 or RAW4)", f); return -1; }
     if (rec) { munmap((void *)(uintptr_t)rec, rec_n); free(rec_at); } at[k] = o; rec = p; rec_n = (size_t)s.st_size; rec_at = at; rec_k = (unsigned)k; rec4 = first == MAGIC4; snprintf(rec_name, sizeof rec_name, "%s", f); return 0;
 }
 static uint32_t rnd(void) { static uint32_t x = 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
@@ -182,7 +182,7 @@ static double next_four(void) {
         if (rec_i >= rec_k) rec_i = 0; const uint8_t *p = rec + rec_at[rec_i]; uint32_t n; memcpy(&n, p + 4, 4); if (n > room) n = room; if (room > out_cap) out = realloc(out, out_cap = room); memcpy(out, p + 16, n);
         const int s7 = (int)((n % ANT - 1) >> 3 & 127), d = rec_i ? (s7 - last7 + 127) % 127 : 1; last7 = s7; rec_i++; out_n = n; out_at = 0; return .0015 * (d > 0 && d < 24 ? d : 1);
     }
-    int steps = next_record(); static int8_t d[REC]; memcpy(d, out + 16, REC); if (room > out_cap) out = realloc(out, out_cap = room);
+    int steps = next_record(); static int8_t d[REC]; memcpy(d, out + 16, out_n - 16 < REC ? out_n - 16 : REC); if (room > out_cap) out = realloc(out, out_cap = room);
     static int16_t iq[2 * 2 * REC]; for (int i = 0; i < REC; i++) { ph += (uint32_t)(was + d[i]) << 22; const int16_t *a = wave + 2 * (ph >> 20); ph += (uint32_t)(int)d[i] << 23; const int16_t *b = wave + 2 * (ph >> 20); was = d[i]; iq[4 * i] = a[0]; iq[4 * i + 1] = a[1]; iq[4 * i + 2] = b[0]; iq[4 * i + 3] = b[1]; }     /* a step of the made-up signal is 30 kHz */
     slow_out(iq, 2 * REC, slow);
     const int stop = lap == 107 && !rec, n = 2 * 2 * REC - (stop ? 2 * 864 : 0);
