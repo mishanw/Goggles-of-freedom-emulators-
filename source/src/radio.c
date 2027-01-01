@@ -2,7 +2,7 @@
  * programs that talk to /dev/bus/usb directly find it. No DJI software, no radio: it follows Naco's written description of what the radio answers, accepts any bytes as firmware and
  * plays a made-up picture signal, or a recording.
  * One program with several names: g2radio (the radio itself), radio (asks it things), fastboot (a small stand-in, in the goggles), and inside the radio's own closed-off shell
- * busybox, pigeon_tune, pigeon_iq_direct, stop, start, mount.   SPDX: MIT */
+ * busybox, pigeon_tune, pigeon_iq_direct, pigeon_raw4, stop, start, mount.   SPDX: MIT */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -60,12 +60,13 @@ static int tune_main(int c, char **v) {
     if (go) { if (ask("go", r, sizeof r)) return 2; puts(r); return strncmp(r, "search", 6) ? 6 : 0; }
     return 0;
 }
-static int iq_main(int c, char **v) {
-    int secs = c > 1 ? atoi(v[1]) : 0; if (secs < 1 || secs > 3600) { puts("usage: pigeon_iq_direct SECONDS(1..3600) [mode]"); return 1; }
-    int s = ask("send", NULL, 0); if (s < 0) { puts("open bulk10 failed"); return 4; }
+static int iq_main(int c, char **v, int four) {                  /* four: pigeon_raw4, the samples of all four antennas as they are */
+    int secs = c > 1 ? atoi(v[1]) : 0; if (secs < 1 || secs > 3600) { puts(four ? "usage: pigeon_raw4 SECONDS(1..3600)" : "usage: pigeon_iq_direct SECONDS(1..3600) [mode]"); return 1; }
+    if (four) close(open("/tmp/pigeon_direct", O_WRONLY | O_CREAT, 0644)); else if (!access("/tmp/pigeon_direct", F_OK)) { puts("pigeon_raw4 ran since the radio was loaded: an ordinary write would send the wrong memory. Load the radio again"); return 6; }
+    int s = ask(four ? "send4" : "send", NULL, 0); if (s < 0) { puts("open bulk10 failed"); return 4; }
     double end = now() + secs; struct pollfd f = { s, POLLIN, 0 };
     while (now() < end && access("/tmp/pigeon_stop", F_OK)) if (poll(&f, 1, 100) > 0) { puts("usb write failed"); return 5; }
-    puts("[iq_direct] done"); return 0;
+    puts(four ? "[raw4] done" : "[iq_direct] done"); return 0;
 }
 static int devmem(int c, char **v) {
     char q[120], r[60]; if (c < 2) return 1; unsigned long a = strtoul(v[1], 0, 0);
@@ -136,20 +137,22 @@ static void make_signal(void) {
     }
     free(c.p); made = m;
 }
+#define MAGIC4 0x34574152u                                      /* "RAW4" */
+static int rec4;
 static int load(const char *f, char *why, size_t wn) {          /* Naco's records, one after another: 16 bytes of header, then the bytes it announces */
     int h = open(f, O_RDONLY | O_CLOEXEC); struct stat s; if (h < 0 || fstat(h, &s)) { snprintf(why, wn, "%s: %s", f, strerror(errno)); if (h >= 0) close(h); return -1; }
     const uint8_t *p = s.st_size ? mmap(0, (size_t)s.st_size, PROT_READ, MAP_PRIVATE, h, 0) : MAP_FAILED; close(h); if (p == MAP_FAILED) { snprintf(why, wn, "%s: empty", f); return -1; }
-    size_t *at = NULL, k = 0, o = 0; uint32_t q[4]; while (o + 16 <= (size_t)s.st_size) { memcpy(q, p + o, 16); if (q[0] != MAGIC || !q[2] || q[2] > (size_t)s.st_size - o - 16) break; if (!(k & 1023)) at = realloc(at, (k + 1025) * sizeof *at); at[k++] = o; o += 16 + q[2]; }
+    size_t *at = NULL, k = 0, o = 0; uint32_t q[4], first = 0; while (o + 16 <= (size_t)s.st_size) { memcpy(q, p + o, 16); if (!first) first = q[0]; if (q[0] == MAGIC4) q[2] = q[1]; if (q[0] != first || (q[0] != MAGIC && q[0] != MAGIC4) || !q[2] || q[2] > (size_t)s.st_size - o - 16) break; if (!(k & 1023)) at = realloc(at, (k + 1025) * sizeof *at); at[k++] = o; o += 16 + q[2]; }
     if (!k) { munmap((void *)(uintptr_t)p, (size_t)s.st_size); snprintf(why, wn, "%s: not a recording in Naco's format (it starts with FMG2)", f); return -1; }
-    if (rec) { munmap((void *)(uintptr_t)rec, rec_n); free(rec_at); } at[k] = o; rec = p; rec_n = (size_t)s.st_size; rec_at = at; rec_k = (unsigned)k; snprintf(rec_name, sizeof rec_name, "%s", f); return 0;
+    if (rec) { munmap((void *)(uintptr_t)rec, rec_n); free(rec_at); } at[k] = o; rec = p; rec_n = (size_t)s.st_size; rec_at = at; rec_k = (unsigned)k; rec4 = first == MAGIC4; snprintf(rec_name, sizeof rec_name, "%s", f); return 0;
 }
 static uint32_t rnd(void) { static uint32_t x = 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
-static uint8_t *out; static size_t out_n, out_at, out_cap; static uint32_t seq; static uint64_t made_at; static unsigned rec_i; static uint32_t rec_base;
+static int send_new4; static uint8_t *out; static size_t out_n, out_at, out_cap; static uint32_t seq; static uint64_t made_at; static unsigned rec_i; static uint32_t rec_base;
 static int next_record(void) {                                  /* how many 1.5 ms steps it stands for */
     int steps = 1; const uint8_t *src = NULL; size_t n = REC; uint32_t h[4] = { MAGIC, 0, REC, 0 };
-    if (rec) { if (rec_i >= rec_k) rec_i = 0; src = rec + rec_at[rec_i]; memcpy(h, src, 16); src += 16; n = h[2]; if (!rec_i) rec_base = seq - h[1]; uint32_t s = h[1] + rec_base; if (rec_i && s - seq < 1000) steps += (int)(s - seq); seq = rec_i ? s : seq; rec_i++; }
+    if (rec && !rec4) { if (rec_i >= rec_k) rec_i = 0; src = rec + rec_at[rec_i]; memcpy(h, src, 16); src += 16; n = h[2]; if (!rec_i) rec_base = seq - h[1]; uint32_t s = h[1] + rec_base; if (rec_i && s - seq < 1000) steps += (int)(s - seq); seq = rec_i ? s : seq; rec_i++; }
     h[1] = seq++; if (16 + n > out_cap) out = realloc(out, out_cap = 16 + n); memcpy(out, h, 16); int8_t *d = (int8_t *)out + 16; int off = tuned - mhz;
-    if (off > 6 || off < -6 || (!src && !made)) { for (size_t i = 0; i < n; i += 4) { uint32_t r = rnd(); memcpy(d + i, &r, n - i < 4 ? n - i : 4); } }
+    if (off > 6 || off < -6 || (!src && (!made || rec4))) { for (size_t i = 0; i < n; i += 4) { uint32_t r = rnd(); memcpy(d + i, &r, n - i < 4 ? n - i : 4); } }
     else {
         const int8_t sh = (int8_t)lrint(off * 33.333);
         if (src) for (size_t i = 0; i < n; i++) d[i] = (int8_t)(src[i] - (uint8_t)sh);
@@ -161,6 +164,31 @@ static int next_record(void) {                                  /* how many 1.5 
         }
     }
     made_at += REC; out_n = 16 + n; out_at = 0; return steps;
+}
+/* The four antennas (Naco's pigeon_raw4). One transfer for every 1.5 ms: the antennas 3, 4, 1, 2 one after another, each 23040 samples of 16-bit I and Q at 15.36 MS/s = 92160 bytes, then 1 to 1016 bytes of
+ * which only the number says something: 1 + 8 * (count mod 127) + 1 if the four have just started. The radio's recorder runs 162 ms and stands still for 2: the 108th transfer lacks its last 864 samples (old ones
+ * are in their place) and counts two, the next one is 3.5 ms later and has the "just started" mark.
+ * The radio takes the slow part out of the samples: y = x - m, m += y / 16. A receiver puts it back, so it has to be missing here too (else waves follow every edge). Each antenna has a phase of its own. */
+#define ANT 92160
+static void slow_out(int16_t *x, int n, int m[2]) { for (int i = 0; i < 2 * n; i += 2) for (int q = 0; q < 2; q++) { const int y = x[i + q] * 256 - m[q]; m[q] += y >> 4; const int v = (y + 128) >> 8; x[i + q] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); } }
+static float snr[4] = { 26, 22, 15, 18 }; static int four;       /* dB; below -50: no antenna */
+static double next_four(void) {
+    static int16_t *wave, *nz; static uint32_t ph, count; static int lap, last7, slow[2]; static int8_t was; double wait = .0015; const size_t room = 4 * ANT + 1024;
+    if (!wave) { wave = malloc(8192 * 2); for (int i = 0; i < 4096; i++) { wave[2 * i] = (int16_t)lrint(16384 * cos(2 * M_PI * i / 4096)); wave[2 * i + 1] = (int16_t)lrint(16384 * sin(2 * M_PI * i / 4096)); }
+        nz = malloc((1 << 19) * 2); for (int i = 0; i < 1 << 19; i++) { double a = (rnd() + 1.) / 4294967297., b = rnd() / 4294967296.; nz[i] = (int16_t)lrint(100 * sqrt(-2 * log(a)) * cos(2 * M_PI * b)); } int m[2] = { 0 }; slow_out(nz, 1 << 18, m); }
+    if (send_new4) { send_new4 = 0; lap = 0; count = 0; slow[0] = slow[1] = 0; }
+    const int off = tuned - mhz, on = off <= 6 && off >= -6 && (rec || made);
+    if (rec4 && on) {                                           /* a recording: as it came from the radio, its pauses too */
+        if (rec_i >= rec_k) rec_i = 0; const uint8_t *p = rec + rec_at[rec_i]; uint32_t n; memcpy(&n, p + 4, 4); if (n > room) n = room; if (room > out_cap) out = realloc(out, out_cap = room); memcpy(out, p + 16, n);
+        const int s7 = (int)((n % ANT - 1) >> 3 & 127), d = rec_i ? (s7 - last7 + 127) % 127 : 1; last7 = s7; rec_i++; out_n = n; out_at = 0; return .0015 * (d > 0 && d < 24 ? d : 1);
+    }
+    int steps = next_record(); static int8_t d[REC]; memcpy(d, out + 16, REC); if (room > out_cap) out = realloc(out, out_cap = room);
+    static int16_t iq[2 * 2 * REC]; for (int i = 0; i < REC; i++) { ph += (uint32_t)(was + d[i]) << 22; const int16_t *a = wave + 2 * (ph >> 20); ph += (uint32_t)(int)d[i] << 23; const int16_t *b = wave + 2 * (ph >> 20); was = d[i]; iq[4 * i] = a[0]; iq[4 * i + 1] = a[1]; iq[4 * i + 2] = b[0]; iq[4 * i + 3] = b[1]; }     /* a step of the made-up signal is 30 kHz */
+    slow_out(iq, 2 * REC, slow);
+    const int stop = lap == 107 && !rec, n = 2 * 2 * REC - (stop ? 2 * 864 : 0);
+    for (int k = 0; k < 4; k++) { const float s = snr[(k + 2) & 3]; const int amp = !on || s < -50 ? 0 : (int)lrint(100 * M_SQRT2 * pow(10, (s > 40 ? 40 : s) / 20) * 2); int16_t *o = (int16_t *)(void *)(out + (size_t)k * ANT); const int16_t *z = nz + (rnd() % ((1 << 18) - 2 * REC)) * 2; const int c = (int)lrint(amp * cos(1.2 * k)) / 2, d1 = (int)lrint(amp * sin(1.2 * k)) / 2; for (int i = 0; i < n; i += 2) { o[i] = (int16_t)(((iq[i] * c - iq[i + 1] * d1) >> 14) + z[i]); o[i + 1] = (int16_t)(((iq[i] * d1 + iq[i + 1] * c) >> 14) + z[i + 1]); } }
+    count += stop ? 2 : (uint32_t)steps; out_n = 4 * ANT + 1 + 8 * (count % 127) + (lap == 0); out_at = 0;
+    if (stop) { made_at += 15360; ph = rnd(); slow[0] = slow[1] = 0; wait = .0035; lap = 0; } else { lap++; wait *= steps; } return wait;
 }
 
 /* ---- the USB device ---- */
@@ -222,7 +250,7 @@ static void room(int fd) {
     if (fork()) { int st; prctl(PR_SET_PDEATHSIG, SIGKILL); wait(&st); _exit(0); } prctl(PR_SET_PDEATHSIG, SIGKILL);
     mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL); const char *R = "/dev/g3/radio"; mkdir(R, 0755); if (mount("tmpfs", R, "tmpfs", 0, "mode=755") || chdir(R)) _exit(1); umask(0);
     static const char *const d[] = { "system", "sbin", "proc", "dev", "sys", "tmp", "data", "etc" }; for (int i = 0; i < 8; i++) mkdir(d[i], i == 5 ? 01777 : 0755); mount("/system", "system", NULL, MS_BIND, NULL); mount("proc", "proc", "proc", 0, NULL);
-    static const char *const n[] = { "busybox", "pigeon_tune", "pigeon_iq_direct", "stop", "start", "mount" }; for (int i = 0; i < 6; i++) { char p[64]; snprintf(p, sizeof p, "sbin/%s", n[i]); symlink("/system/bin/g2radio", p); }
+    static const char *const n[] = { "busybox", "pigeon_tune", "pigeon_iq_direct", "pigeon_raw4", "stop", "start", "mount" }; for (int i = 0; i < 7; i++) { char p[64]; snprintf(p, sizeof p, "sbin/%s", n[i]); symlink("/system/bin/g2radio", p); }
     static const char *const v[] = { "null", "zero", "urandom", "random" }; for (int i = 0; i < 4; i++) { char p[64], q[64]; snprintf(p, sizeof p, "/dev/%s", v[i]); snprintf(q, sizeof q, "dev/%s", v[i]); close(open(q, O_CREAT | O_WRONLY, 0666)); mount(p, q, NULL, MS_BIND, NULL); } symlink("/proc/self/fd", "dev/fd");
     put("rt", "950000\n"); mount("rt", "proc/sys/kernel/sched_rt_runtime_us", NULL, MS_BIND, NULL);       /* else the radio's shell would change the goggles' own number */
     if (chroot(".") || chdir("/")) _exit(1); setenv("PATH", "/sbin:/system/bin", 1); setenv("LD_PRELOAD", "/system/lib64/libg2radio.so", 1); dup2(fd, 3); fcntl(3, F_SETFD, 0); signal(SIGPIPE, SIG_DFL); execl("/system/bin/g3adbd", "radio-shell", "fd:3", (char *)NULL); _exit(1);
@@ -278,7 +306,7 @@ found:  /* A cancelled transfer is first given back as a finished, empty one, th
 }
 static void asked(int l) {
     int c = accept4(l, NULL, NULL, SOCK_CLOEXEC); if (c < 0) return; struct timeval tv = { 1, 0 }; setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); char q[300], r[700] = "ok"; size_t n = 0; while (n < sizeof q - 1 && read(c, q + n, 1) == 1 && q[n] != '\n') n++; q[n] = 0; unsigned long a, b; int x, y;
-    if (!strcmp(q, "send")) { if (mode != RUN) { close(c); return; } sender_end(); sender = c; send_new = 1; say("samples on, %s", rec_name); return; }
+    if (!strcmp(q, "send") || !strcmp(q, "send4")) { if (mode != RUN) { close(c); return; } sender_end(); sender = c; send_new = send_new4 = 1; four = q[4] == '4'; say("samples on, %s%s", rec_name, four ? ", four antennas" : ""); return; }
     if (!strcmp(q, "pair")) { if (!hooked) strcpy(r, "none"); else if (junk) strcpy(r, "junk"); else snprintf(r, sizeof r, "pair %d %d", pr[0], pr[1]); }
     else if (sscanf(q, "set %d %d", &x, &y) == 2) { pr[0] = x; pr[1] = y; snprintf(r, sizeof r, "pair %d %d", x, y); }
     else if (!strcmp(q, "go")) { if (hdvt) strcpy(r, "message device busy"); else { tuned = 5470 + pr[0] - 2283; strcpy(r, "search restarted"); say("tuned to %d MHz%s", tuned, abs(tuned - mhz) > 6 ? ", nothing but noise there" : ""); } }
@@ -286,11 +314,12 @@ static void asked(int l) {
     else if (sscanf(q, "poke %lx %lx", &a, &b) == 2) { if (a == 0x0F800008) junk = (uint32_t)b; }
     else if (!strncmp(q, "svc ", 4)) { if (!strcmp(q, "svc stop dji_hdvt_gnd")) hdvt = 0; if (!strcmp(q, "svc start dji_hdvt_gnd")) hdvt = 1; }
     else if (sscanf(q, "channel %d", &x) == 1) { if (x < 5000 || x > 6100) strcpy(r, "MHz, for example 5917"); else { mhz = x; snprintf(r, sizeof r, "the signal is on %d MHz now", mhz); } }
-    else if (!strcmp(q, "signal made-up")) { if (rec) { munmap((void *)(uintptr_t)rec, rec_n); free(rec_at); rec = NULL; } strcpy(rec_name, "made-up"); strcpy(r, "plays the made-up signal"); }
+    else if (!strncmp(q, "antennas", 8)) { float x4[4]; char *p = q + 8; int i = 0; for (; i < 4; i++) { while (*p == ' ') p++; if (!strncmp(p, "off", 3)) { x4[i] = -99; p += 3; } else { char *e; x4[i] = strtof(p, &e); if (e == p) break; p = e; } } if (i == 4) memcpy(snr, x4, sizeof snr); snprintf(r, sizeof r, "signal over noise, antennas 1 to 4: %.0f %.0f %.0f %.0f dB (-99 = off)", snr[0], snr[1], snr[2], snr[3]); }
+    else if (!strcmp(q, "signal made-up")) { if (rec) { munmap((void *)(uintptr_t)rec, rec_n); free(rec_at); rec = NULL; rec4 = 0; } strcpy(rec_name, "made-up"); strcpy(r, "plays the made-up signal"); }
     else if (!strncmp(q, "signal ", 7)) { rec_i = 0; if (!load(q + 7, r, sizeof r)) snprintf(r, sizeof r, "plays %.180s, %u transfers, in a loop", rec_name, rec_k); }
     else if (!strcmp(q, "quick on")) { slowf = .1; strcpy(r, "waits are ten times shorter"); } else if (!strcmp(q, "quick off")) { slowf = 1; strcpy(r, "waits are as on real goggles"); }
-    else if (!strcmp(q, "status")) snprintf(r, sizeof r, "USB: %s%s\nsignal: %.180s, on %d MHz\ntuned to: %d MHz\nsamples: %s, %llu transfers", MODE[mode], mode == RUN ? own ? ", loaded program" : ", as after power-on" : "", rec_name, mhz, tuned, sender >= 0 ? "on" : "off", (unsigned long long)sent);
-    else strcpy(r, "radio                     what it is doing\nradio channel 5917        the MHz the signal is on; elsewhere there is noise\nradio signal FILE         plays a recording in Naco's format, in a loop;  radio signal made-up  goes back\nradio quick on            reset and loading take a tenth of the time;  off  = as on real goggles");
+    else if (!strcmp(q, "status")) snprintf(r, sizeof r, "USB: %s%s\nsignal: %.180s, on %d MHz\ntuned to: %d MHz\nsamples: %s, %llu transfers", MODE[mode], mode == RUN ? own ? ", loaded program" : ", as after power-on" : "", rec_name, mhz, tuned, sender >= 0 ? four ? "on, four antennas" : "on" : "off", (unsigned long long)sent);
+    else strcpy(r, "radio                     what it is doing\nradio channel 5917        the MHz the signal is on; elsewhere there is noise\nradio signal FILE         plays a recording in Naco's format, in a loop;  radio signal made-up  goes back\nradio antennas 26 22 15 off   how strong each of the four antennas is, dB over the noise (for pigeon_raw4)\nradio quick on            reset and loading take a tenth of the time;  off  = as on real goggles");
     all(c, r, strlen(r), 1); close(c);
 }
 static int radio_main(void) {
@@ -309,13 +338,13 @@ static int radio_main(void) {
         if (f[0].revents) asked(l);
         if (sender >= 0) {
             if (send_new) { send_new = 0; seq = 0; rec_i = 0; sent = 0; due = now(); out_n = out_at = 0; }
-            for (int k = 0; k < 8 && waiting(11) && now() >= due; k++) { if (out_at == out_n) { if (now() - due > .25) due = now(); due += .0015 * next_record(); sent++; } out_at += give(11, out + out_at, (uint32_t)(out_n - out_at)); }       /* nobody collects: it waits. Up to a quarter of a second is made up for: drawing the window can hold the whole emulator that long */
+            for (int k = 0; k < 8 && waiting(11) && now() >= due; k++) { if (out_at == out_n) { if (now() - due > .25) due = now(); due += four ? next_four() : .0015 * next_record(); sent++; } out_at += give(11, out + out_at, (uint32_t)(out_n - out_at)); }       /* nobody collects: it waits. Up to a quarter of a second is made up for: drawing the window can hold the whole emulator that long */
         }
     }
 }
 int main(int c, char **v) {
     setvbuf(stdout, NULL, _IOLBF, 0); const char *me = base(v[0]);
-    if (!strcmp(me, "busybox")) return busybox(c, v); if (!strcmp(me, "pigeon_tune")) return tune_main(c, v); if (!strcmp(me, "pigeon_iq_direct")) return iq_main(c, v); if (!strcmp(me, "mount")) return mount_main(c, v);
+    if (!strcmp(me, "busybox")) return busybox(c, v); if (!strcmp(me, "pigeon_tune")) return tune_main(c, v); if (!strcmp(me, "pigeon_iq_direct")) return iq_main(c, v, 0); if (!strcmp(me, "pigeon_raw4")) return iq_main(c, v, 1); if (!strcmp(me, "mount")) return mount_main(c, v);
     if (!strcmp(me, "stop") || !strcmp(me, "start")) return service_main(me, c, v); if (!strcmp(me, "fastboot")) return fastboot(c, v);
     if (!strcmp(me, "radio")) { char q[400] = "status", r[800]; if (c > 1) { q[0] = 0; for (int i = 1; i < c; i++) { strncat(q, i > 1 ? " " : "", sizeof q - strlen(q) - 1); strncat(q, v[i], sizeof q - strlen(q) - 1); } } if (ask(q, r, sizeof r)) { puts("the pretend radio does not run"); return 1; } puts(r); return 0; }
     return radio_main();

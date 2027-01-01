@@ -7,6 +7,6 @@
 #include <unistd.h>
 __attribute__((visibility("default"))) int execve(const char *p, char *const v[], char *const e[]) {
     const char *b = p ? strrchr(p, '/') : 0, *q = p; b = b ? b + 1 : p;
-    if (p && strncmp(p, "/sbin/", 6) && !access(p, X_OK)) { if (!strcmp(b, "pigeon_tune")) q = "/sbin/pigeon_tune"; else if (!strcmp(b, "pigeon_iq_direct")) q = "/sbin/pigeon_iq_direct"; }
+    if (p && strncmp(p, "/sbin/", 6) && !access(p, X_OK)) { if (!strcmp(b, "pigeon_tune")) q = "/sbin/pigeon_tune"; else if (!strcmp(b, "pigeon_iq_direct")) q = "/sbin/pigeon_iq_direct"; else if (!strcmp(b, "pigeon_raw4")) q = "/sbin/pigeon_raw4"; }
     return (int)syscall(__NR_execve, q, v, e);
 }

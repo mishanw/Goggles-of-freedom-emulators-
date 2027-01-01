@@ -59,11 +59,16 @@ In the black window:
   radio                    says what the radio is doing
   radio channel 5917       the MHz the signal is on (5917 = R8 at power-on); other channels have noise
   radio signal /data/x.bin plays a recording in Naco's format; "radio signal made-up" goes back
+  radio antennas 26 22 15 off   how strong each of the four antennas is, in dB over the noise (only for mods that use
+                           all four, see below)
   radio quick on           reset and loading wait a tenth of the time; "off" = as on real goggles
 A recording for every start: put it into "files" as radio-5732.bin; the number is its MHz.
 A start takes one to two minutes here instead of 32 seconds, and the picture is slower than real time.
-The two radio programs that Naco uploads are not run: the radio has its own. Mistakes in them, and wrong radio
+The radio programs that Naco uploads are not run: the radio has its own. Mistakes in them, and wrong radio
 images, can't show here.
+Two kinds of samples: pigeon_iq_direct sends the signal of the better antenna, already as FM steps. pigeon_raw4 sends
+the raw samples of all four antennas, 246 MB a second, and the goggles add them up. A recording of that kind (it starts
+with RAW4) can be played too.
 
 
 LIVE VIDEO

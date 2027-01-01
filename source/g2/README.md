@@ -110,7 +110,7 @@ What it does, and where that comes from:
 | Junk in the command word after power-on | there at every power-on, as Naco saw it |
 | Interfaces 0 to 5 and 7 to 9, USB names | filled in, they do nothing |
 | Waits | rounded: 10 s from the last flash step, 23 s back to the normal radio |
-| `pigeon_tune`, `pigeon_iq_direct`, `devmem` in the radio's shell | our own stand-ins. The uploaded files must be there, but are **not** run: a mistake in them can't show here |
+| `pigeon_tune`, `pigeon_iq_direct`, `pigeon_raw4`, `devmem` in the radio's shell | our own stand-ins. The uploaded files must be there, but are **not** run: a mistake in them can't show here |
 | Contents of radio images | not looked at: a wrong image can't show here |
 | `/system/bin/fastboot`, `/cali` and `bootarea.img` | stand-ins of our own |
 | Reception, heat, the real radio | not imitated |
