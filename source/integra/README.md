@@ -62,9 +62,10 @@ It needs none of DJI's files: **any bytes are taken as firmware**, and nothing o
 |---|---|
 | `radio channel 5917` | the MHz the signal is on (5917 = R8 at power-on). On other channels there is noise |
 | `radio signal /data/x.bin` | plays a recording in Naco's format, in a loop; `radio signal made-up` goes back to the test picture |
+| `radio antennas 26 22 15 off` | how strong each of the four antennas is, in dB over the noise; only for programs that use `pigeon_raw4` |
 | `radio quick on` | reset and loading wait a tenth of the time; `off` = as on Goggles 2 |
 
-A recording that is there at every start: put it into `files` as `radio-5732.bin`; the number is its MHz. `tools/iqconv.py radio-g2` makes one from a TP-Link recording (needs numpy). `pigeon_tune` and `pigeon_iq_direct` in the radio's shell are our own stand-ins: uploaded ones must be there, but are not run.
+A recording that is there at every start: put it into `files` as `radio-5732.bin`; the number is its MHz. `tools/iqconv.py radio-g2` makes one from a TP-Link recording (needs numpy). **New in Update 2:** `pigeon_raw4` sends the raw samples of all four antennas, as Naco built it for Goggles 2. At full speed only on a Mac in the fast mode (Naco, Goggles 2); in the slow mode at a bit under half of real speed. `pigeon_tune`, `pigeon_iq_direct` and `pigeon_raw4` in the radio's shell are our own stand-ins: uploaded ones must be there, but are not run.
 
 ## Live video
 
@@ -89,7 +90,7 @@ There was no Integra here to compare with. "Confirmed" means that somebody else 
 | `ro.dji.build.version` 10.00.81.98 | **guess**: Goggles 2's number with the same Android build |
 | Button codes (BACK 158, OK 28 on event0; up 108, down 103, left 106, right 105 on event3) | **guess**: those of Goggles 3 and N3, which have the same button |
 | Where mods install (`/data`), the start through the saved command, DJI's service names, menu layer 5 and video layer 4, screen library | **guess**: as on Goggles 2 |
-| Radio's USB numbers, commands and timing | **guess**: as on Goggles 2 |
+| Radio's USB numbers, commands, timing and its four antenna streams | **guess**: as on Goggles 2 |
 | Address of the kernel's SELinux word | not known, so that memory reads 0. A mod that uses the Goggles 2 address finds nothing there |
 | Memory (2 GB here), kernel (6.8 here), speed | different from real ones. Much slower |
 | Video decoder chip, head tracking, sound | missing |
@@ -97,7 +98,7 @@ There was no Integra here to compare with. "Confirmed" means that somebody else 
 
 **A mod that works here is NOT proven safe on real goggles.** A mod that fails here is a good reason not to install it.
 
-Tried on 31 December 2026, on Linux: start, buttons and menu, the radio's start and reset, and four battery pulls during start-up, after which the goggles started with clean disks. `python3 tests/integra.py PICTURES_FOLDER` repeats it (needs a screen).
+Tried on 1 January 2027 (Update 2), on Linux: start, buttons and menu, the radio's start and reset, and four battery pulls during start-up, after which the goggles started with clean disks. `python3 tests/integra.py PICTURES_FOLDER` repeats it (needs a screen).
 
 **Do you have an Integra?** What helps most: `getprop ro.dji.build.version`, `getevent -lp`, and which code each button sends.
 

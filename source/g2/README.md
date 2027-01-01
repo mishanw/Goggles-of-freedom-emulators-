@@ -1,5 +1,7 @@
 # Goggles 2 emulator, Update @U@
 
+**New in Update 9:** the pretend radio can also send the raw samples of all four antennas (`pigeon_raw4`), for mods that add them up themselves. Made and measured by Naco: 60 fields a second on an M2 Mac in the fast mode, in Update 7 with this change. In the slow mode (Windows, Linux) our test read them at a bit under half of real speed. Mods that use `pigeon_iq_direct` get their samples as before.
+
 **New in Update 8:**
 
 - **Radio, stopping:** a program that cancels a USB read of more than 16 KB no longer crashes the pretend goggles' kernel. Found and fixed by Naco. The crash only happens on a Mac in the fast mode. We checked on Linux that the wrong step is gone; Naco ran the fix on a Mac inside Update 7.
@@ -103,6 +105,7 @@ In the terminal, or in `adb shell`:
 | `radio` | says what the radio is doing |
 | `radio channel 5917` | the MHz the signal is on (5917 = R8 at power-on). On other channels there is noise |
 | `radio signal /data/x.bin` | plays a recording in Naco's format, in a loop; `radio signal made-up` goes back to the test picture |
+| `radio antennas 26 22 15 off` | how strong each of the four antennas is, in dB over the noise; only for mods that use `pigeon_raw4` |
 | `radio quick on` | reset and loading wait a tenth of the time; `off` = as on real goggles |
 
 These choices last until the power goes off. A recording that is there at every start: put it into `files` as `radio-5732.bin`; the number is its MHz. `tools/iqconv.py radio-g2` makes one from a TP-Link recording (needs numpy).

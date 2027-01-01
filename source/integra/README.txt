@@ -54,8 +54,11 @@ In the black window:
   radio                    says what the radio is doing
   radio channel 5917       the MHz the signal is on (5917 = R8 at power-on); other channels have noise
   radio signal /data/x.bin plays a recording in Naco's format; "radio signal made-up" goes back
+  radio antennas 26 22 15 off   how strong each antenna is, dB over the noise (only for programs that use pigeon_raw4)
   radio quick on           reset and loading wait a tenth of the time; "off" = as on Goggles 2
 A recording for every start: put it into "files" as radio-5732.bin; the number is its MHz.
+New in Update 2: pigeon_raw4 sends the raw samples of all four antennas, by Naco for Goggles 2. Here at a bit under half
+of real speed; on a Mac in fast mode Naco got full speed.
 
 
 LIVE VIDEO
@@ -75,7 +78,7 @@ There was no Integra here to compare with. "Confirmed" = somebody else read it f
 - Confirmed (OpenDJI's notes): model e3t_zv901, Android 9, Android build 39158, firmware 01.11.0000, radio Pigeon.
 - From DJI's manual and data sheet: 5D button and back button, no touchpad, names in the menu, 1920x1080, 100 Hz.
 - GUESSED, as on Goggles 2: the build number, where mods install and how they start at power-on, DJI's service
-  names, screen layers and exact screen timing, the radio's commands and timing.
+  names, screen layers and exact screen timing, the radio's commands, timing and four antenna streams.
 - GUESSED, as on Goggles 3 and N3: the codes the buttons send.
 - Not known: the address of the kernel's SELinux word. That memory reads 0 here.
 - Different: 2 GB of memory, a newer kernel, much slower.

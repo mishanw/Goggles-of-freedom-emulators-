@@ -69,6 +69,8 @@ images, can't show here.
 Two kinds of samples: pigeon_iq_direct sends the signal of the better antenna, already as FM steps. pigeon_raw4 sends
 the raw samples of all four antennas, 246 MB a second, and the goggles add them up. A recording of that kind (it starts
 with RAW4) can be played too.
+New in Update 9: the raw samples of four antennas, by Naco. Here, in the slow mode, they come at a bit under half of real
+speed; on a Mac in fast mode Naco got full speed.
 New in Update 8: stopping a mod that reads more than 16 KB at a time no longer crashes a Mac in fast mode (found and
 fixed by Naco), and the radio loses fewer samples when the emulator is held up for a moment.
 
