@@ -100,7 +100,7 @@ There was no Integra here to compare with. "Confirmed" means that somebody else 
 
 Tried on 1 January 2027 (Update 2), on Linux: start, buttons and menu, the radio's start and reset, and four battery pulls during start-up, after which the goggles started with clean disks. `python3 tests/integra.py PICTURES_FOLDER` repeats it (needs a screen).
 
-**Do you have an Integra?** What helps most: `getprop ro.dji.build.version`, `getevent -lp`, and which code each button sends.
+**Do you have an Integra?** What helps most: `getprop ro.dji.build.version`, `getevent -lp`, and which code each button sends. The whole list, with the commands: [checklist](https://github.com/zeddicusrl/goggles-of-freedom-emulators-/blob/main/Goggles%20Integra/REAL-INTEGRA-CHECKLIST.md).
 
 ## Licences
 

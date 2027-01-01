@@ -67,6 +67,7 @@ Made from our Goggles 2 emulator, because the Integra has the same kind of radio
 - **Guessed, as on other goggles:** the build number, the codes the buttons send, where mods install, how the radio answers. [The whole list](source/integra/README.md#what-is-confirmed-and-what-is-a-guess)
 - **A radio image made for Goggles 2 can't be expected to work on a real Integra**: its files are locked with another key. That does not show here.
 - Started and tested on Linux only. No mod has been tried in it yet.
+- **Have a real Integra?** [This checklist](Goggles%20Integra/REAL-INTEGRA-CHECKLIST.md) only reads, and shows us where we guessed wrong.
 
 ### FPV Goggles V2 (new)
 
