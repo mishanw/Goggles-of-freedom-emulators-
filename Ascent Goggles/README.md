@@ -36,7 +36,7 @@ Files that the goggles write to the card come back into the folder when you type
 - No heat and no firmware update.
 - It is slow: expect 5 to 15 pictures a second.
 - Something that works here can still go wrong on real goggles. If it fails here, don't put it on real ones.
-- Tested on Linux. The Windows version has not been tried on a real Windows PC yet.
+- Tested on Linux, and for an hour on a real Windows PC: 8 to 10 pictures a second on its own, about 6 next to two other emulators. That PC was busy with other long tests, so an idle one may be faster. [Results](../README.md#real-windows-pc-what-ran-and-how-fast).
 
 ## Thanks
 

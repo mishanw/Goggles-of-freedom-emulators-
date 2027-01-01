@@ -41,7 +41,7 @@ On Linux, with QEMU 8.2:
 - Ascent: all eight buttons reach the program, menu pages, idle screen, zoom into the picture, flight display. A `kestrel-gnd` of our own on the SD card is started.
 - Files from the computer appear on the SD card, and files made in the goggles come back.
 - A real analog recording from a small drone, 2 seconds long: decoded on the computer first, then shown as a video with `live file`. That shows that the picture path works. It says nothing about a digital receiver.
-- Windows zips (HDZero Update 2, Ascent Update 1): the Python part under Wine, with Linux's QEMU. The START files up to the start of QEMU. **Never on a real Windows PC.**
+- Windows zips (HDZero Update 2, Ascent Update 1): the Python part under Wine, with Linux's QEMU. The START files up to the start of QEMU. Later, on 31 December 2026, both ran for an hour on a real Windows PC that was busy with other long tests. [Results](../../README.md#real-windows-pc-what-ran-and-how-fast).
 
 ![A real analog recording as the picture in both emulators](christmas-tree.png)
 

@@ -31,7 +31,7 @@ All on Linux, from the finished zips. The three signals below are **made up**. N
 | Each as a `.cs16` file, as a USB adapter would record it, at 40 million samples a second | a picture for all three; HDZero with some wrong pixels at 25 dB signal to noise |
 | Avatar, blocks that arrived intact | 100 % at a speed the emulator can keep up with |
 | Real recording of an analog drone, `live signal FILE.cs16`, official Tinkerglass 0.4.0 | clear colour picture with the flight data on it |
-| Windows zip | sets itself up and starts in Windows mode on Linux. **Not tried on real Windows** |
+| Windows zip | sets itself up and starts in Windows mode on Linux. Later it ran on a real Windows PC with a video file; **these signals were not tried there** |
 
 The real analog recording in the emulator, decoded by Tinkerglass's own Analog mod (Air75 drone, recorded with a USB adapter):
 
@@ -113,7 +113,7 @@ How many times slower than real the decoder runs in the emulator, on our test co
 ## What would help most
 
 1. **Short raw recordings of real HDZero, Avatar and Ascent transmitters**, a second or two, as `.cs16` with the `.json` beside it, or in the mod's own format. Record in a place you don't mind showing: the picture and the pilot's name can be in there. Please don't put one here before you've looked at it.
-2. Anyone who starts the Windows zip on a real Windows computer and says what happened.
+2. Anyone who tries these signals with the Windows zip on a real Windows computer and says what happened.
 3. Ideas to make the decoders faster in the emulator.
 
 Programs: `livedigital.py` (starts everything), `src/pace.c`, `src/signals/` (source and build steps), `signals/` (ready to use). Licences: [LICENSES.md](../LICENSES.md).

@@ -10,7 +10,7 @@ The first mod in it is **[Tinker V2](https://github.com/neonlightzz/tinkerv2)** 
 
 ## Start it
 
-You need Linux (tried on Ubuntu 24.04), 4 GB of free space and one download of 350 MB. On Windows use the Windows zip (**not tried on a real Windows PC yet**).
+You need Linux (tried on Ubuntu 24.04), 4 GB of free space and one download of 350 MB. On Windows use the Windows zip (it ran for an hour on a real Windows PC, menu only, without Tinker V2).
 
     sudo apt install qemu-system-arm qemu-system-gui e2fsprogs binutils unzip curl python3
     sh start.sh

@@ -42,7 +42,7 @@ Mods that receive with the goggles' own radio can now run from start to picture.
 - **Analog:** `live radio FILE` puts a recording on the air. The [Analog mod](https://github.com/tinkerglass-org/tinkerglass-mod-analog) finds the channel in its search and shows the picture.
 - **Pretended:** the radio and the signal. What a mod loads into the radio's own processor is only counted, never run. So it says nothing about range, heat or a wrong radio image.
 - **Slow motion:** 30 to 90 times slower than real.
-- **Not tested:** real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
+- **Not tested:** this on real Windows, real OpenIPC recordings. Short raw ones would help. [Notes](source/SIGNAL-NOTES.md)
 
 ### Avatar video from the mod's own menu (Goggles 3)
 
@@ -76,7 +76,7 @@ The older DJI goggles for Air Unit, Vista and FPV Drone, with WTFOS's mod loader
 
 - Tinker V2's zip runs unchanged: installer, menu entry, channel scan, colour picture on PAL and NTSC. Two pretend transmitters send a test picture. Get the zip from its page, it is not in here.
 - Leaving, a crash, a hang and a pulled battery were tried: the goggles' menu came back each time.
-- **Not tested on a real Windows PC yet**, and never compared with real goggles.
+- Ran for an hour on a real Windows PC ([results](#real-windows-pc-what-ran-and-how-fast)): the menu, not Tinker V2. Never compared with real goggles.
 - **Tinker V2's kernel module is replaced by ours**, because it fits only DJI's kernel. A fault in it would not show here.
 - **Slow motion:** about 5 times slower than real.
 - [What is real in it and what is not](source/v2/README.md)
@@ -93,7 +93,7 @@ Emulators of the goggles themselves, running their own open programs:
 ![HDZero and Ascent goggles in the emulator](source/brand-goggles/overview.png)
 
 - Menus, buttons and a test picture work. You can run your own build of the goggles' program.
-- **Not tested on a real Windows PC yet**, and never compared with real goggles.
+- Ran for an hour on a real Windows PC ([results](#real-windows-pc-what-ran-and-how-fast)). Never compared with real goggles.
 - No radio, no recording, no heat. Slow: 5 to 15 pictures a second.
 - The Ascent one runs fpvOS, not the software Caddx sells the goggles with.
 - The first start downloads about 100 MB from Ubuntu, on Windows also QEMU and Python.
@@ -126,12 +126,33 @@ The goggles can show a live picture that your computer receives: from [Open58](h
 - Your computer decodes the signal, the goggles show the finished picture. So this doesn't test a mod.
 - On Goggles 3, `live signal` feeds the raw analog signal to the goggles' own Analog mod instead. It decodes in slow motion, about 8 times slower than real. Tried with a [real recording of a drone](source/real-analog-recording.png).
 
+### Real Windows PC: what ran, and how fast
+
+**These speeds were measured while the PC was busy.** Other long tests kept its processor close to 100 % the whole time, so an idle PC may be faster. Take them as "at least this", not as the best it can do.
+
+One Windows 11 PC (Intel i9-12900KS), 31 December 2026. A recorded video file was played with `live file`: the PC decodes it, the goggles show it. Pictures a second:
+
+| Emulator | On its own, next to the other tests | One hour | In the same hour |
+|---|---|---|---|
+| Goggles 3 Update 7 | 22 to 28 | passed, typically 24 | nothing else of ours |
+| Goggles 3 Update 9 | 22 to 26 | not run | |
+| Goggles 2 Update 7 | 22 to 26 | passed, typically 19 | Goggles N3 |
+| Goggles N3 Update 3 | 22 to 26 | passed, typically 13 | Goggles 2 |
+| HDZero Update 2 (Goggle 2) | 12 to 15 | passed, typically 6 | Ascent, FPV Goggles V2 |
+| Ascent Update 1 | 8 to 10 | passed, typically 6 | HDZero, FPV Goggles V2 |
+| FPV Goggles V2 Update 1 | menu only, no video | passed | HDZero, Ascent |
+
+- The emulators that shared an hour shared that busy processor too, which makes those numbers lower still.
+- No errors, and `START.bat` worked from a fresh folder. First start: 17 to 38 seconds, with the downloads already there.
+- **Not tried on real Windows:** newer versions than these, Goggles Integra, signals on the pretend radios, raw HDZero, Avatar and Ascent signals, a live USB adapter, most mods.
+- **All other speeds on these pages are not from that PC**, unless they say so. They come from a small Linux server (4 cores, 2.6 GHz) or from the Mac of whoever is named there. Don't compare them with this table.
+
 ### What you should know
 
 - **A mod that works here is not proven safe on real goggles.** A mod that fails here is a good reason not to install it.
 - There is no real radio and no Wi-Fi chip. On Goggles 3 the radio and the video chip are pretended (your computer decodes the video). Heat can't be shown.
 - Everything is several times slower than on real goggles.
-- An early Goggles 3 version opened on a real Windows PC. The Windows zips here have only been tried on Linux with Wine.
+- Six of the emulators ran for an hour on a real Windows PC, some in an older version than here. [Results and speeds](#real-windows-pc-what-ran-and-how-fast). The newest zips were only tried on Linux, in Windows mode.
 - Goggles 2, N3 and Integra were never compared with real ones. Their readmes say what is confirmed and by whom.
 
 The emulators' code is in [source](source/); [WORKING-ON-IT.md](source/WORKING-ON-IT.md) says how to change it and make new zips.
